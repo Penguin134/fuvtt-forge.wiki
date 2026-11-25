@@ -1,6 +1,6 @@
 # 快速上手：初始化、编写并构建一个完整 Demo
 
-> **适用版本**：`fu_sdk v1.3.0`（打包自动注入 `lib/fu_sdk/` 全部 6 层 35 个脚本）。
+> **适用版本**：`fu_sdk v1.3.0`（打包时 CLI 会自动将整套 SDK 内嵌至包内 `lib/fu_sdk/`，终端玩家无需任何前置依赖）。
 
 本节通过一个最小但功能完整的实例——**房间 JSON 导入器（`room-json-demo`）**，演示从配置环境、生成目录骨架、定义输入 JSON 字段、编写带逐行注释的代码到打包进游戏测试的完整闭环。
 
@@ -44,7 +44,7 @@ mods/room-json-demo/
 └── assets/          # 可选：存放随插件分发的静态资源文件
 ```
 
-将 `mods/room-json-demo/plugin.json` 保存为以下完整配置（包含网络代理 `proxy` 与导入隐藏内容 `include_hidden` 两个设置项；全部字段校验规则详见 [清单规范与生命周期](https://github.com/Penguin134/fuvtt-forge/wiki/Manifest-and-Lifecycle)）：
+将 `mods/room-json-demo/plugin.json` 保存为以下完整配置（包含网络代理 `proxy` 与导入隐藏内容 `include_hidden` 两个设置项；全部字段校验规则详见 [清单规范与生命周期](Manifest-and-Lifecycle)）：
 
 ```json
 {
@@ -298,7 +298,7 @@ func prepare_import(path: String, options: Dictionary, host: RefCounted) -> Dict
 	if not builder.is_ready():
 		return builder.get_setup_result()
 
-	# 声明本导入器需要启用的可选桌面模块，避免未启用模块触发保留策略警告
+	# 声明本导入器需要启用的可选桌面模块（simple_fog 与 grid_alignment 在 v1.3.0 默认未启用，漏调会触发警告并导致组件停放 parked）
 	builder.set_enabled_modules(["simple_fog", "grid_alignment"])
 
 	# 将默认创建的初始楼层重命名为 JSON 中的房间名
@@ -318,7 +318,14 @@ func prepare_import(path: String, options: Dictionary, host: RefCounted) -> Dict
 	var doors: Array = doc.get("doors", []) if (doc.get("doors", null) is Array) else []
 	var tokens: Array = doc.get("tokens", []) if (doc.get("tokens", null) is Array) else []
 	var lights: Array = doc.get("lights", []) if (doc.get("lights", null) is Array) else []
-	var total_records: int = 1 + walls.size() + doors.size() + tokens.size() + lights.size()
+	var imported_token_count: int = 0
+	for t_var: Variant in tokens:
+		if t_var is Dictionary:
+			var is_hid: bool = sdk.coerce_bool((t_var as Dictionary).get("hidden", false), false)
+			if is_hid and not include_hidden:
+				continue
+			imported_token_count += 1
+	var total_records: int = 1 + walls.size() + doors.size() + imported_token_count + lights.size()
 
 	# ==================== 阶段一：写入墙体与门几何并提交预览 ====================
 	session.report_progress("正在构建房间墙体与门窗...")
@@ -443,7 +450,7 @@ func prepare_import(path: String, options: Dictionary, host: RefCounted) -> Dict
 # 1. 静态门禁校验（检查 UTF-8 无 BOM、plugin.json 字段规则、路径合法性与入口函数签名）
 python shared/tools/fuvtt_cli.py validate room-json-demo
 
-# 2. 构建打包（自动将 shared/sdk/fu_sdk/ 全部 6 层 35 个脚本注入包内 lib/fu_sdk/，生成 build/room-json-demo/room-json-demo.zip）
+# 2. 构建打包（自动将 shared/sdk/fu_sdk/ 内嵌至包内 lib/fu_sdk/，生成 build/room-json-demo/room-json-demo.zip）
 python shared/tools/fuvtt_cli.py build room-json-demo
 
 # 3. （可选，需在 .env.local 配置 GODOT_BIN）使用无头引擎对测试文件跑一遍真实编译与序列化往返验证
@@ -465,16 +472,16 @@ python shared/tools/fuvtt_cli.py verify-host room-json-demo --sample path/to/sam
   3. 启动游戏客户端（若游戏已处于打开状态，进入会话管理页 -> 插件面板点击“刷新”即可加载）；在会话管理页点击“导入 .roomjson 房间”并选择 `sample_room.roomjson` 即可生成跑团存档。
   4. **防踩坑提示**：切勿手工直接修改客户端已解压目录内的 `.gd` 文件，否则客户端防篡改校验会报 `plugin_files_changed` 并自动禁用插件。
 
-**CLI 工具全部 7 个子命令速查表**（完整参数详见 [CLI 工具全解与排错指南](https://github.com/Penguin134/fuvtt-forge/wiki/CLI-and-Troubleshooting)）：
+**CLI 工具全部 7 个子命令速查表**（完整参数详见 [CLI 工具全解与排错指南](CLI-and-Troubleshooting)）：
 
 | 子命令 | 用途说明 | 常用参数说明 |
 | :--- | :--- | :--- |
 | `init` | 从模板创建合规新插件骨架 | `<mod-name>`（kebab-case 目录名）、`--name`、`--ext`（可多次传入）、`--action-label`、`--description`、`--force` |
 | `validate` | 执行宿主等价静态契约与安全校验 | `<mod-name>` 或 `--all`、`--include-template` |
-| `build` | 自动内嵌 `fu_sdk`（35 脚本 / 6 层）并生成确定性 ZIP 包 | `<mod-name>` 或 `--all`、`--include-template`、`--bump-dev`、`--no-sdk` |
+| `build` | 自动内嵌 `fu_sdk` 并生成确定性 ZIP 包 | `<mod-name>` 或 `--all`、`--include-template`、`--bump-dev`、`--no-sdk` |
 | `serve` | 启动本地 HTTP 插件更新源服务 | `--host 127.0.0.1`、`--port 8765` |
 | `sync` | 离线原子部署到客户端插件目录并更新注册表 | `<mod-name>` 或 `--all`、`--include-template`、`--allow-same-version`、`--dry-run`、`--target-dir` |
 | `verify-host` | 调用隔离无头引擎编译全部脚本并执行导入往返冒烟 | `<mod-name>` 或 `--all`、`--include-template`、`--sample <测试文件路径>`、`--godot-bin`、`--timeout 120` |
 | `inspect-client` | 提取客户端 Embedded PCK 并巡检宿主契约是否随游戏更新变动 | `--extract`、`--diff`、`--fail-on-change`、`--exe-path`、`--extracted-dir`、`--json` |
 
-> **上一页**：[首页：概念映射与 API 速查](https://github.com/Penguin134/fuvtt-forge/wiki) · **下一页**：[清单规范与生命周期](https://github.com/Penguin134/fuvtt-forge/wiki/Manifest-and-Lifecycle)
+> **上一页**：[上手前必读：核心对象关系与调用总览](Getting-Started) · **下一页**：[清单规范与生命周期](Manifest-and-Lifecycle)

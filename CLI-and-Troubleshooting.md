@@ -44,7 +44,7 @@ python shared/tools/fuvtt_cli.py build my-map-importer --bump-dev
 python shared/tools/fuvtt_cli.py build --all --include-template
 ```
 
-* **作用**：先执行 `validate`，随后自动将 `shared/sdk/fu_sdk/` 全部 **6 层 / 35 个脚本**注入包内的 `lib/fu_sdk/` 目录，生成 `build/<mod-name>/<mod-name>.zip` 与记录逐文件 SHA-256 的 `build-manifest.json`。
+* **作用**：先执行 `validate`，随后自动将 `shared/sdk/fu_sdk/` 完整 SDK 开发包内嵌至插件压缩包的 `lib/fu_sdk/` 目录，生成 `build/<mod-name>/<mod-name>.zip` 与记录逐文件 SHA-256 的 `build-manifest.json`（SDK 内部架构与防御工具详情可参考 [高级附录：SDK 内部防御与工具库](Advanced-SDK-Internals-and-Utils)）。
 * **关键参数**：
   * `--all` / `--include-template`：批量打包全部插件（含模板）。
   * `--bump-dev`：打包前自动将 `plugin.json` 中 `version` 的第三位补丁号加 1（如 `0.1.0 -> 0.1.1`），配合 `serve` 实现客户端免重启检查更新。
@@ -82,7 +82,7 @@ python shared/tools/fuvtt_cli.py verify-host sdk-log-console
 python shared/tools/fuvtt_cli.py verify-host --all --include-template
 ```
 
-* **作用**：调用 `GODOT_BIN --headless` 在隔离沙箱目录中真实加载并编译包内全部 `.gd` 脚本（含 `lib/fu_sdk/` 35 个脚本及内部 `sdk_probe` 探测），模拟宿主调用 `inspect_import()` 与 `prepare_import()`，验证世界结构、组件规则与 `var_to_bytes`/`bytes_to_var` 二进制序列化往返，同时检测退出时是否存在 `ObjectDB` 对象或资源泄漏（所有日志隔离在 `build/<mod-name>/verify_evidence/` 下，绝不触碰真实玩家存档）。
+* **作用**：调用 `GODOT_BIN --headless` 在隔离沙箱目录中真实加载并编译包内全部 `.gd` 脚本（含内嵌的 `lib/fu_sdk/` 完整脚本与内置 SDK 探针），模拟宿主调用 `inspect_import()` 与 `prepare_import()`，验证世界结构、组件规则与 `var_to_bytes`/`bytes_to_var` 二进制序列化往返，同时检测退出时是否存在 `ObjectDB` 对象或资源泄漏（所有日志隔离在 `build/<mod-name>/verify_evidence/` 下，绝不触碰真实玩家存档）。
 * **关键参数**：
   * `--all` / `--include-template`：批量验证全部插件（含模板）。
   * `--sample <path>`：显式传入样本文件给 `inspect_import()` / `prepare_import()`（省略时以空路径或内置冒烟模式运行，例如 `verify-host sdk-log-console` 可直接完成日志与模块治理全链路探针测试）。
@@ -96,8 +96,10 @@ python shared/tools/fuvtt_cli.py inspect-client --extract --source steam
 python shared/tools/fuvtt_cli.py inspect-client --diff --fail-on-change --json
 ```
 
-* **作用**：当 Steam 推送 Fu vtt 客户端版本更新后，从本地已安装的 Steam 客户端 `FUS.exe` 提取内嵌资源包（至 `build/extracted_pck/`），巡检全部 `45` 个受监控的客户端宿主契约文件指纹是否随版本升级发生变化，并与 `.cache/` 中的历史基线快照对比输出变更报告。
-* **常用参数**：`--extract`（提取 PCK）、`--source steam`（仅巡检本地 Steam 客户端）、`--diff`（对比基线）、`--fail-on-change`（契约变化时返回非零退出码）、`--exe-path <path>`（显式指定 `FUS.exe` 路径）、`--extracted-dir <path>`（指定已提取目录）、`--json`（JSON 格式输出）。
+* **作用**：当 Steam 推送 Fu vtt 客户端版本更新后，从本地已安装的 Steam 客户端 `FUS.exe` 提取内嵌资源包（至 `build/extracted_pck/`），巡检全部 `45` 个受监控的客户端宿主契约文件指纹是否随版本升级发生变化，并与 `.cache/` 中的历史基线快照对比输出变更报告（配置了 `FUS_REPO_DIR` 时也可按只读 Git 源对比）。
+* **常用参数**：`--extract`（提取 PCK）、`--source <auto|steam|git|both>`（巡检数据源，默认 `auto`）、`--diff`（对比基线）、`--fail-on-change`（检测到相对上次基线有变更时返回退出码 `2`）、`--git-ref <ref>` / `--fus-repo <path>`（指定只读 Git 源）、`--exe-path <path>`（显式指定 `FUS.exe` 路径）、`--extracted-dir <path>`（指定已提取目录）、`--json`（JSON 格式输出）。
+
+> **通用退出码约定**：所有子命令成功均返回 `0`；参数错误返回 `2`；`validate` / `verify-host` 校验失败或运行异常返回 `1`；`inspect-client --fail-on-change` 检测到契约变更时返回 `2`。
 
 ## 3. DM 与玩家侧安装、启用及导入操作简表
 
@@ -131,4 +133,4 @@ python shared/tools/fuvtt_cli.py inspect-client --diff --fail-on-change --json
 | 地图或棋子贴图不显示（变成纯灰色/彩色方块） | 1) 直接把包内相对路径（如 `"maps/bg.png"`）或本地路径传给了 `add_map_tile`/`add_token`；2) 把 `.svg` 或 `.gif` 直接拼成了 `asset://`。 | 远端 `http/https` 图片必须先经 `session.archive_remote_image(url)` 转换；本地/ZIP 内图片必须先经 `AssetPublisher.publish_from_source(...)` 发布（自动将 BMP/SVG 转为 PNG），拿到返回的 `asset://...` 后再传给实体创建接口。 |
 | `inspect_import` 后客户端弹窗报错或闪退 | 手工拼装 `inspect_import` 返回字典时漏掉了宿主强读取的 `sha256` 或 `counts.unsupported` 字段，或把本地图片路径塞进了 `remote_assets` 字典。 | 统一使用 `session.ok_inspect(path, counts, remote_assets, decoded_bytes, title)` 构造返回字典，且保证 `remote_assets` 仅放入 `http://` 或 `https://` 开头的网络图片地址。 |
 
-> **上一页**：[扩展子模块 API](https://github.com/Penguin134/fuvtt-forge/wiki/API-Extension-Modules) · **返回首页**：[首页：概念映射与 API 速查](https://github.com/Penguin134/fuvtt-forge/wiki)
+上一页: [日志与模块治理](API-Logging-and-Module-Registry) | 下一页: [高级附录：SDK 内部防御与工具库](Advanced-SDK-Internals-and-Utils)

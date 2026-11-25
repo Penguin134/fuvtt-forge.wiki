@@ -1,6 +1,6 @@
 # 插件清单规范（`plugin.json`）与 SDK 生命周期
 
-> 本页详细定义插件根目录 `plugin.json` 的全部 JSON 字段校验规则、压缩包安全配额、`fu_sdk v1.3.0`（6 层 / 35 个脚本）的构建期内嵌与运行时动态导入协议，以及入口脚本 `entry.gd` 的两阶段执行规范。
+> 本页详细定义插件根目录 `plugin.json` 的全部 JSON 字段校验规则、压缩包安全配额、`fu_sdk v1.3.0` 的构建期内嵌与运行时动态导入协议，以及入口脚本 `entry.gd` 的两阶段执行规范。
 
 ## 1. 插件清单规范（`plugin.json` 全字段定义）
 
@@ -78,27 +78,21 @@
 | :--- | :--- | :--- |
 | 文本编码 | UTF-8 无 BOM | 所有 `.json`、`.gd`、`.md`、`.cfg` 文件禁止携带 `EF BB BF` 或 UTF-16 BOM 头。 |
 | `plugin.json` 体积 | `<= 128 KiB` | 必须位于 ZIP 根目录。 |
-| 运行时文件总数 | `2 .. 1000` 个 | 包含自动内嵌进 `lib/fu_sdk/` 的全部 **6 层 / 35 个** SDK 脚本文件；`README.md`、模板附带说明文件与隐藏文件打包时会自动排除。 |
+| 运行时文件总数 | `2 .. 1000` 个 | 包含由 CLI 自动内嵌进 `lib/fu_sdk/` 的整套 SDK 运行时脚本；`README.md`、模板附带说明文件与隐藏文件打包时会自动排除。 |
 | 单文件与整包体积 | ZIP 与单文件 `<= 64 MiB`，解压总大小 `<= 256 MiB` | 超出上限会触发 `plugin_download_limit` 或 `plugin_expanded_limit`。 |
 | 路径合法性 | POSIX `/` 分隔，无符号链接，无大小写重名 | 禁止反斜杠 `\`、盘符 `:`、前导 `/`、`..`、以点号或空格结尾的目录/文件名，以及仅大小写不同的同名路径。 |
 
 ## 2. 如何导入 SDK 与插件运行生命周期
 
-### 2.1 SDK 的构建期内嵌机制、分层隔离与标准导入写法
+### 2.1 SDK 的构建期内嵌机制与标准导入写法
 
 由于 Fu vtt 客户端将第三方插件解压在游戏主程序包外部的独立数据目录（`FUS_Data/session_plugins/packages/<插件id>/<sha256>/`），且客户端不支持跨插件公共依赖库，工作区采用**构建期自动内嵌 + 运行时相对路径动态加载**机制：
 
-1. **打包自动注入（6 层 / 35 个脚本）**：执行 `python shared/tools/fuvtt_cli.py build <mod-name>` 时，打包工具会自动将 `shared/sdk/fu_sdk/` 完整注入压缩包的 `lib/fu_sdk/` 目录，包含：
-   * 门面层：`v1.gd`（1 个）
-   * 适配器层：`adapters/host_v1_adapter.gd`（1 个）
-   * 日志层：`logging/log_bus.gd`（1 个）
-   * 分插件与模块治理层：`plugins/module_registry.gd` + 23 个 `plugins/*.gd`（24 个）
-   * 扩展 I/O 子模块层：`modules/{package_source,asset_publisher,entity_library_writer,snappy}.gd`（4 个）
-   * 公共叶子工具层：`utils/{dag_cloner,bounded_cloner,value_utils,validation_utils}.gd`（4 个）
-2. **运行时隔离与零内存泄漏不变量**：
+1. **打包自动注入（`lib/fu_sdk/`）**：执行 `python shared/tools/fuvtt_cli.py build <mod-name>` 时，打包工具会自动将 `shared/sdk/fu_sdk/` 完整内嵌到压缩包的 `lib/fu_sdk/` 目录（含核心门面 `v1.gd`、日志与模块治理、23 个桌面/玩法分插件 SDK、扩展 I/O 子模块及常用工具脚本），玩家安装插件后无需任何额外依赖即可运行。
+2. **代码规范**：
    * 禁止使用静态预加载 `preload()` 与全局类名 `class_name`（以免与客户端外部沙箱路径或同名插件发生加载冲突，并在无头校验中报错）。
-   * 公共工具集 `utils/*.gd` 为纯叶子脚本，仅暴露 `static func`，不反向依赖上层模块；扩展子模块 `modules/*.gd` 保持自包含，不调用 `load()` 加载 `utils/` 或兄弟模块；分插件 SDK 内部仅通过 `WeakRef` 弱引用 `WorldBuilder`，保证每次导入结束后全部 `RefCounted` 对象均可零泄漏释放（不会触发 `ObjectDB leaked at exit`）。
-3. **标准导入样板函数**：在 `entry.gd`（或业务子脚本）中，优先加载打包后的 `lib/fu_sdk/v1.gd`，未找到时回退查找开发仓库的 `../../shared/sdk/fu_sdk/v1.gd`，随后调用 `.new()` 实例化门面对象：
+   * 动态加载得到的实例（`sdk`、`logger`、`plugin_sdk` 等）请统一使用 `RefCounted` 作为变量类型注解；不要在自定义脚本中与 `WorldBuilder` 相互持有强引用，并在使用 `LogBus.subscribe()` 时于所有退出分支调用 `unsubscribe()`，即可确保导入结束后全部对象能从内存中被正常回收。
+3. **导入sdk的样板代码**：在 `entry.gd`（或业务子脚本）中，优先加载打包后的 `lib/fu_sdk/v1.gd`，未找到时回退查找开发仓库的 `../../shared/sdk/fu_sdk/v1.gd`，随后调用 `.new()` 实例化门面对象：
 
 ```gdscript
 extends RefCounted
@@ -139,7 +133,7 @@ func _create_sdk() -> RefCounted:
 	return sdk_script.new()
 ```
 
-拿到 `sdk` 实例后，即可通过工厂方法按需获取核心构建、日志治理与扩展能力（完整签名详见 [门面、会话与公共工具](https://github.com/Penguin134/fuvtt-forge/wiki/API-Facade-and-Session)）：
+拿到 `sdk` 实例后，即可通过工厂方法按需获取核心构建、日志治理与扩展能力（完整签名详见 [门面工厂与导入会话](API-Facade-and-Session)）：
 
 * `var session = sdk.create_session(host, options)`：创建导入会话上下文（内含默认绑定的 `LogBus`）。
 * `var builder = sdk.create_world_builder(session, 150.0)`：创建世界构建器并自动初始化空白世界。
@@ -171,4 +165,4 @@ func _create_sdk() -> RefCounted:
   4. **阶段二（图片归档、实体与扩展模块）**：下载远端图片（`session.archive_remote_image`）或发布压缩包内本地图片（`AssetPublisher`），放置地图底图、角色棋子、物件贴图、视野、点光源、场景传送盒，或通过各分插件 SDK 写入规则与模块扩展数据。
   5. **收尾与输出世界结果**：取消日志订阅（若有），最后调用并返回 `builder.build_result(source_record_count, merged_wall_count)`。宿主收到返回字典后会自动校验数据结构、烘焙墙体碰撞并保存为 `.world` 存档。
 
-> **上一页**：[快速上手：构建并导入完整 Demo](https://github.com/Penguin134/fuvtt-forge/wiki/Quickstart-and-Demo) · **下一页**：[门面、会话与公共工具 (`utils/`)](https://github.com/Penguin134/fuvtt-forge/wiki/API-Facade-and-Session)
+> **上一页**：[快速上手：从零构建并导入完整 Demo](Quickstart-and-Demo) · **下一页**：[门面工厂与导入会话](API-Facade-and-Session)
