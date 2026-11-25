@@ -217,7 +217,7 @@
 
 ## 3. `fu_sdk/utils/` 公共叶子工具层（4 个脚本）
 
-`fu_sdk/utils/` 是 `v1.3.0` 新增的第 6 层基础设施，将原本分散在适配器、日志总线与 20 余个插件中的重型 DAG 深拷贝、有界轻量克隆、标量强转与十六进制/文本校验逻辑收敛为 **4 个纯叶子级静态工具脚本**（共 5 个内部类、26 个常量、59 个公开 `static func`）。
+`fu_sdk/utils/` 是 `v1.3.0` 新增的第 6 层基础设施，将原本分散在适配器、日志总线与 20 余个插件中的重型 DAG 深拷贝、有界轻量克隆、标量强转与十六进制/文本校验逻辑收敛为 **4 个纯叶子级静态工具脚本**（共 5 个内部类、26 个常量、60 个公开 `static func`）。
 
 > **架构隔离与缓存规则**：
 > * **叶子零依赖**：4 个 `utils/*.gd` 脚本均以 `extends RefCounted` 开头，不声明 `class_name`、不调用 `preload()`，也**不调用任何 `load()` 引用其他 `fu_sdk` 脚本**。
@@ -253,7 +253,7 @@
 
 * **内置内部类（2 个）**：`FallbackCloneCtx`（64 槽环形逻辑节点记忆化）、`DndTravCtx`（支持字典非标量键递归的遍历与环检测上下文）。
 * **核心常量（7 个）**：`MAX_DEPTH = 32`、`DEFAULT_SIMPLE_BUDGET = 4096`、`DEFAULT_FALLBACK_BUDGET = 16384`、`DRAWING_FALLBACK_BUDGET = 2097152`、`DEFAULT_DND_VISITS = 262144`、`DEFAULT_SHARED_UNFOLD = 8192`、`MEMO_BUCKET_CAP = 64`。
-* **核心公开静态方法（13 个）**：
+* **核心公开静态方法（14 个）**：
 
 | 分组与方法签名 | 行为与边界说明 |
 | :--- | :--- |
@@ -282,7 +282,7 @@
 | `clamp_color(c: Color, fallback: Color = Color.BLACK) -> Color` | 先替换非有限通道，再将 RGBA 钳位至 `[0.0, 1.0]`。 |
 | `is_hex8_color(color_str: String) -> bool` | 严格校验 8 位十六进制颜色串 `#RRGGBBAA` 格式。 |
 | `coerce_color_value(raw: Variant, fallback: Color = Color.BLACK) -> Dictionary` | 解析 `Color`、`[r,g,b(,a)]` 数组、`{r,g,b(,a)}` 字典或 HTML 颜色字符串并强制 `[0.0, 1.0]` 区间，返回 `{"ok": bool, "color": Color}`。 |
-| `coerce_color_array(raw: Variant) -> Variant` | 将颜色输入解析为保留原始浮点数值（不提前钳位）的 4 元 `[r, g, b, a]` 数组或 `null`，供 `grid_alignment` 做范围校验。 |
+| `coerce_color_array(raw: Variant) -> Variant` | 将颜色输入解析为保留原始浮点数值（不提前钳位）的 4 元 `[r, g, b, a]` 数组；不匹配时原样返回 `raw`，供 `grid_alignment` 做范围校验。 |
 
 ### 3.4 `utils/validation_utils.gd` — 十六进制标识、BOM/控制字符清理与宿主判定
 

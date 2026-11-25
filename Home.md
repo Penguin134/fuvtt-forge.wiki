@@ -121,7 +121,7 @@ if json_parser.parse(raw_bytes.get_string_from_utf8()) == OK:
 | 管理多场景分区（最多 64 个）及场景默认视角 | `builder.configure_entry_scene(...)`、`add_scene(...)`、`set_scene_host_view(...)` | [WorldBuilder 与核心插件 SDK](https://github.com/Penguin134/fuvtt-forge/wiki/API-WorldBuilder) |
 | 放置底图、角色棋子、静态物件、文字及单位权限 | `builder.add_map_tile(...)`、`add_token(...)`、`add_object_sprite(...)`、`add_text_note(...)`、`builder.edit_mode()` | [WorldBuilder 与核心插件 SDK](https://github.com/Penguin134/fuvtt-forge/wiki/API-WorldBuilder) |
 | 创建多边形与两点线段墙体、门、窗、玻璃墙与空气挖空区 | `builder.add_wall/door/window/glass_wall/air_cutout(...)`、`add_segment_*`、`builder.obstacle_authoring()` | [WorldBuilder 与核心插件 SDK](https://github.com/Penguin134/fuvtt-forge/wiki/API-WorldBuilder) |
-| 批量写入全球角色素材库并自动校验预设组件可用性 | `builder.entity_library().register_entries(...)` / `register_presets(...)` | [WorldBuilder 与核心插件 SDK](https://github.com/Penguin134/fuvtt-forge/wiki/API-WorldBuilder) |
+| 批量写入全局角色素材库并自动校验预设组件可用性 | `builder.entity_library().register_entries(...)` / `register_presets(...)` | [WorldBuilder 与核心插件 SDK](https://github.com/Penguin134/fuvtt-forge/wiki/API-WorldBuilder) |
 | 挂载通用/停放组件或读写自定义 `world.modules` 扩展数据 | `attach_component(..., manual)`、`attach_parked_component(...)`、`set_module_state(...)`、`get_module_state(...)` | [WorldBuilder 与核心插件 SDK](https://github.com/Penguin134/fuvtt-forge/wiki/API-WorldBuilder) |
 | 放置场景传送盒、双向传送门与配置方格网格对齐 | `builder.scene_box()`、`builder.portal()`、`builder.grid_alignment()` | [地图、迷雾光照与视觉插件 SDK](https://github.com/Penguin134/fuvtt-forge/wiki/API-Map-and-Visual-Plugins) |
 | 配置战争迷雾参数、棋子视野、环境点光源、图像翻转与拖拽移动 | `builder.simple_fog()`、`builder.image_flip()`、`builder.drag_movement()` | [地图、迷雾光照与视觉插件 SDK](https://github.com/Penguin134/fuvtt-forge/wiki/API-Map-and-Visual-Plugins) |
