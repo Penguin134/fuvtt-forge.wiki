@@ -1,6 +1,10 @@
 # 快速上手：初始化、编写并构建一个完整 Demo
 
-本节通过一个最小但功能完整的实例——**房间 JSON 导入器（`room-json-demo`）**，演示从配置环境、生成目录骨架、定义输入 JSON 字段、编写带逐行注释的代码到打包进游戏测试的完整流程。
+> **适用版本**：`fu_sdk v1.3.0`（打包自动注入 `lib/fu_sdk/` 全部 6 层 35 个脚本）。
+
+本节通过一个最小但功能完整的实例——**房间 JSON 导入器（`room-json-demo`）**，演示从配置环境、生成目录骨架、定义输入 JSON 字段、编写带逐行注释的代码到打包进游戏测试的完整闭环。
+
+> **提示**：如果你主要关注“如何在导入期收集结构化诊断日志、审计原生模块启用状态，或安全重放文本/JSON 日志”，也可以直接参考仓库内置示例插件 `mods/sdk-log-console/` 的完整实现。
 
 ### 步骤 1：准备环境与 `.env.local`
 
@@ -76,16 +80,16 @@ mods/room-json-demo/
 
 为了演示插件如何把外部数据映射为游戏内的地图、墙门、棋子与光源，我们约定待导入的 `.roomjson` 文件为一个顶层 JSON 对象，其各字段结构与含义如下：
 
-| 字段路径 | JSON 类型 | 字段含义与对应 SDK 参数映射 | 
-| ----- | ----- | ----- | 
-| `room_name` | `string` | 房间名称。用于在预检确认面板展示标题（传入 `ok_inspect` 的 `display_name`），并重命名初始默认一楼（调用 `rename_floor`）。 | 
-| `units_per_cell` | `number` | 源数据中每 1 个跑团方格对应的坐标单位数（如 `100.0`），直接传给 `sdk.create_world_builder(session, units_per_cell)`。 | 
-| `bounds` | `number[4]` | 房间整体矩形边界 `[x, y, width, height]`，用于构造 `Rect2` 传给 `begin_bounds_preview` 设定预览画布视野。 | 
-| `map_image_url` | `string` | 可选的房间地板背景图网络 URL（`http://` 或 `https://`）；留空 `""` 时使用纯色占位底板。 | 
-| `walls` | `object[]` | 线段墙体列表。每个元素包含唯一标识 `id` (`string`)、名称 `name` (`string`)、起点 `p0` (`[x, y]`)、终点 `p1` (`[x, y]`) 与半厚度 `half_width` (`number`)，对应调用 `add_segment_wall`。 | 
-| `doors` | `object[]` | 线段门列表。每个元素除 `id`、`name`、`p0`、`p1`、`half_width` 外，还包含初始开关状态 `is_open` (`boolean`)，对应调用 `add_segment_door`。 | 
-| `tokens` | `object[]` | 角色棋子列表。每个元素包含 `id` (`string`)、`name` (`string`)、中心坐标 `pos` (`[x, y]`)、宽高尺寸 `size` (`[w, h]`)、视野半径（世界单位）`vision_radius` (`number`)、是否全体玩家可操控 `all_players` (`boolean`) 及是否隐藏 `hidden` (`boolean`)，对应调用 `add_token` 与 `attach_simple_vision`。 | 
-| `lights` | `object[]` | 环境点光源列表。每个元素包含 `id` (`string`)、`name` (`string`)、中心坐标 `pos` (`[x, y]`) 与光照半径（世界单位）`radius_world` (`number`)，对应调用 `add_point_light`。 | 
+| 字段路径 | JSON 类型 | 字段含义与对应 SDK 参数映射 |
+| :--- | :--- | :--- |
+| `room_name` | `string` | 房间名称。用于在预检确认面板展示标题（传入 `ok_inspect` 的 `display_name`），并重命名初始默认一楼（调用 `rename_floor`）。 |
+| `units_per_cell` | `number` | 源数据中每 1 个跑团方格对应的坐标单位数（如 `100.0`），直接传给 `sdk.create_world_builder(session, units_per_cell)`。 |
+| `bounds` | `number[4]` | 房间整体矩形边界 `[x, y, width, height]`，用于构造 `Rect2` 传给 `begin_bounds_preview` 设定预览画布视野。 |
+| `map_image_url` | `string` | 可选的房间地板背景图网络 URL（`http://` 或 `https://`）；留空 `""` 时使用纯色占位底板。 |
+| `walls` | `object[]` | 线段墙体列表。每个元素包含唯一标识 `id` (`string`)、名称 `name` (`string`)、起点 `p0` (`[x, y]`)、终点 `p1` (`[x, y]`) 与半厚度 `half_width` (`number`)，对应调用 `add_segment_wall`。 |
+| `doors` | `object[]` | 线段门列表。每个元素除 `id`、`name`、`p0`、`p1`、`half_width` 外，还包含初始开关状态 `is_open` (`boolean`)，对应调用 `add_segment_door`。 |
+| `tokens` | `object[]` | 角色棋子列表。每个元素包含 `id` (`string`)、`name` (`string`)、中心坐标 `pos` (`[x, y]`)、宽高尺寸 `size` (`[w, h]`)、视野半径（世界单位）`vision_radius` (`number`)、是否全体玩家可操控 `all_players` (`boolean`) 及是否隐藏 `hidden` (`boolean`)，对应调用 `add_token` 与 `attach_simple_vision`。 |
+| `lights` | `object[]` | 环境点光源列表。每个元素包含 `id` (`string`)、`name` (`string`)、中心坐标 `pos` (`[x, y]`) 与光照半径（世界单位）`radius_world` (`number`)，对应调用 `add_point_light`。 |
 
 在工作区外或测试目录（**注意不要放在 `mods/room-json-demo/` 内部**，以免测试数据被一起打进插件发布包）新建一份测试文件 `sample_room.roomjson`：
 
@@ -117,7 +121,7 @@ mods/room-json-demo/
 
 ### 步骤 4：编写带完整注释的入口脚本 `entry.gd`
 
-将 `mods/room-json-demo/entry.gd` 替换为以下完整代码。代码中每一段均注明了对应的解析职责、API 参数含义与异常防御逻辑：
+将 `mods/room-json-demo/entry.gd` 替换为以下完整代码。注意在初始化 `WorldBuilder` 后显式调用了 `builder.set_enabled_modules(["simple_fog", "grid_alignment"])`，声明本导入器需要启用的可选模块，从而避免模块治理系统在 `"preserve"` 策略下触发未启用警告：
 
 ```gdscript
 extends RefCounted
@@ -294,6 +298,9 @@ func prepare_import(path: String, options: Dictionary, host: RefCounted) -> Dict
 	if not builder.is_ready():
 		return builder.get_setup_result()
 
+	# 声明本导入器需要启用的可选桌面模块，避免未启用模块触发保留策略警告
+	builder.set_enabled_modules(["simple_fog", "grid_alignment"])
+
 	# 将默认创建的初始楼层重命名为 JSON 中的房间名
 	var room_name: String = sdk.coerce_string(doc.get("room_name", ""), "默认房间")
 	builder.rename_floor(builder.get_active_floor_uid(), room_name)
@@ -436,7 +443,7 @@ func prepare_import(path: String, options: Dictionary, host: RefCounted) -> Dict
 # 1. 静态门禁校验（检查 UTF-8 无 BOM、plugin.json 字段规则、路径合法性与入口函数签名）
 python shared/tools/fuvtt_cli.py validate room-json-demo
 
-# 2. 构建打包（自动将 shared/sdk/fu_sdk/ 注入包内 lib/fu_sdk/，生成 build/room-json-demo/room-json-demo.zip）
+# 2. 构建打包（自动将 shared/sdk/fu_sdk/ 全部 6 层 35 个脚本注入包内 lib/fu_sdk/，生成 build/room-json-demo/room-json-demo.zip）
 python shared/tools/fuvtt_cli.py build room-json-demo
 
 # 3. （可选，需在 .env.local 配置 GODOT_BIN）使用无头引擎对测试文件跑一遍真实编译与序列化往返验证
@@ -448,9 +455,7 @@ python shared/tools/fuvtt_cli.py verify-host room-json-demo --sample path/to/sam
 * **方式 A：本地 HTTP 免重启热更新（推荐日常开发调试）**
 
   1. 在终端运行：`python shared/tools/fuvtt_cli.py serve --host 127.0.0.1 --port 8765`。
-
   2. 打开 Fu vtt 客户端 -> 会话管理页 -> 插件面板，粘贴终端打印的 `http://127.0.0.1:8765/room-json-demo.zip` 完成首次安装。
-
   3. 后续修改代码后，只需执行 **`python shared/tools/fuvtt_cli.py build room-json-demo --bump-dev`**（自动将补丁版本号从 `0.1.0` 递增为 `0.1.1`），回到游戏插件面板点击“检查更新”即可免重启生效。
 
 * **方式 B：离线原子同步直写客户端目录（无需启动 HTTP 服务）**
@@ -460,16 +465,16 @@ python shared/tools/fuvtt_cli.py verify-host room-json-demo --sample path/to/sam
   3. 启动游戏客户端（若游戏已处于打开状态，进入会话管理页 -> 插件面板点击“刷新”即可加载）；在会话管理页点击“导入 .roomjson 房间”并选择 `sample_room.roomjson` 即可生成跑团存档。
   4. **防踩坑提示**：切勿手工直接修改客户端已解压目录内的 `.gd` 文件，否则客户端防篡改校验会报 `plugin_files_changed` 并自动禁用插件。
 
-**CLI 工具全部 7 个子命令速查表**：
+**CLI 工具全部 7 个子命令速查表**（完整参数详见 [CLI 工具全解与排错指南](https://github.com/Penguin134/fuvtt-forge/wiki/CLI-and-Troubleshooting)）：
 
-| 子命令 | 用途说明 | 常用参数说明 | 
-| ----- | ----- | ----- | 
-| `init` | 从模板创建合规新插件骨架 | `<mod-name>`（kebab-case 目录名）、`--name`、`--ext`（可多次传入）、`--action-label`、`--description`、`--force` | 
-| `validate` | 执行宿主等价静态契约与安全校验 | `<mod-name>` 或 `--all`、`--include-template` | 
-| `build` | 自动内嵌 `fu_sdk` 并生成确定性 ZIP 包 | `<mod-name>` 或 `--all`、`--bump-dev`（递增补丁版本号用于热更新）、`--no-sdk` | 
-| `serve` | 启动本地 HTTP 插件更新源服务 | `--host 127.0.0.1`、`--port 8765` | 
-| `sync` | 离线原子部署到客户端插件目录并更新注册表 | `<mod-name>` 或 `--all`、`--allow-same-version`（同版本覆盖重装）、`--dry-run`、`--target-dir` | 
-| `verify-host` | 调用隔离无头引擎编译全部脚本并执行导入测试 | `<mod-name>` 或 `--all`、`--sample <测试文件路径>`、`--godot-bin`、`--timeout 120` | 
-| `inspect-client` | 提取客户端 PCK 并巡检宿主契约是否随游戏更新变动 | `--extract`、`--source auto|steam|git|both`、`--diff`、`--fail-on-change`、`--json` |
+| 子命令 | 用途说明 | 常用参数说明 |
+| :--- | :--- | :--- |
+| `init` | 从模板创建合规新插件骨架 | `<mod-name>`（kebab-case 目录名）、`--name`、`--ext`（可多次传入）、`--action-label`、`--description`、`--force` |
+| `validate` | 执行宿主等价静态契约与安全校验 | `<mod-name>` 或 `--all`、`--include-template` |
+| `build` | 自动内嵌 `fu_sdk`（35 脚本 / 6 层）并生成确定性 ZIP 包 | `<mod-name>` 或 `--all`、`--include-template`、`--bump-dev`、`--no-sdk` |
+| `serve` | 启动本地 HTTP 插件更新源服务 | `--host 127.0.0.1`、`--port 8765` |
+| `sync` | 离线原子部署到客户端插件目录并更新注册表 | `<mod-name>` 或 `--all`、`--include-template`、`--allow-same-version`、`--dry-run`、`--target-dir` |
+| `verify-host` | 调用隔离无头引擎编译全部脚本并执行导入往返冒烟 | `<mod-name>` 或 `--all`、`--include-template`、`--sample <测试文件路径>`、`--godot-bin`、`--timeout 120` |
+| `inspect-client` | 提取客户端 Embedded PCK 并巡检宿主契约是否随游戏更新变动 | `--extract`、`--diff`、`--fail-on-change`、`--exe-path`、`--extracted-dir`、`--json` |
 
 > **上一页**：[首页：概念映射与 API 速查](https://github.com/Penguin134/fuvtt-forge/wiki) · **下一页**：[清单规范与生命周期](https://github.com/Penguin134/fuvtt-forge/wiki/Manifest-and-Lifecycle)
