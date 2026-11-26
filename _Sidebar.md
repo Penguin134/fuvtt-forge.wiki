@@ -1,26 +1,80 @@
-### Fu vtt Mod 开发 Wiki
+### fuvtt-forge Wiki
 
-**1. 新手入门与双模导读**
-* [首页：双模能力边界与全局 API 索引](Home)
-* [上手导读：双模架构、对象关系与常见问题](Getting-Started)
-* [局外导入 Demo：`fus.session-plugin.v1`](Quickstart-and-Demo)
-* [局内模块上手与模板：`desktop-module` / `world-plugin`](In-World-Quickstart-and-Templates)
-* [三协议清单 (`plugin.json`) 与生命周期](Manifest-and-Lifecycle)
+* [首页](Home)
+* [上手导读](Getting-Started)
+* [清单与生命周期](Manifest-and-Lifecycle)
 
-**2. 局内运行时与世界插件 API (`fu_runtime v2.0.0`)**
-* [局内桌面表现、desktop_api、HookBus 与覆盖层](API-Runtime-Desktop-Modules)
-* [世界插件、CompBase、持久化、联机与 UI 槽位](API-World-Plugins-and-Sync)
+<details open>
+<summary><strong>教程与指南</strong></summary>
 
-**3. 局外会话导入构建 API (`fu_sdk v1.3.0`)**
-* [SDK 入口 (FuSdk) 与导入会话 (ImportSession)](API-Facade-and-Session)
-* [世界构建器 (WorldBuilder) 与五大核心模块](API-WorldBuilder)
-* [扩展 I/O 模块：读包 / 贴图发布 / 素材库 / 解压](API-Extension-Modules)
+* [局外导入插件教程](Tutorial-Session-Importer)
+* [局内桌面模块教程](Tutorial-Desktop-Module)
+* [局内世界插件教程](Tutorial-World-Plugin)
+* [局外&局内同时激活插件指南](Guide-Hybrid-Dual-Activation)
+* [自定义 UI 槽位指南](Guide-Custom-UI-Slots)
+* [资源发布与实体库](Guide-Publishing-Assets)
+</details>
 
-**4. 桌面与玩法分插件 SDK 手册 (`fu_sdk`)**
-* [地图空间、迷雾光照、绘板与区域插件 (9 个)](API-Map-and-Visual-Plugins)
-* [玩法清单、资源条、背包、先攻与骰子插件 (9 个)](API-Gameplay-Plugins)
-* [结构化日志 (LogBus) 与模块治理 (ModuleRegistry)](API-Logging-and-Module-Registry)
+<details open>
+<summary><strong>局内运行时（fu_runtime）</strong></summary>
 
-**5. 工具链、排错与底层附录**
-* [CLI 工具指南、安装流程与排错速查表](CLI-and-Troubleshooting)
-* [进阶附录：双模 SDK 内部架构与 utils 安全原语](Advanced-SDK-Internals-and-Utils)
+* [运行时入口总览](Runtime-Overview)
+* [桌面交互 API](Desktop-API)
+* [事件钩子（Hooks）](Hooks)
+* [UI 槽位与覆盖层](UI-Slots-and-Overlays)
+* [世界组件与联机同步](World-Components-and-Sync)
+</details>
+
+<details>
+<summary><strong>局外导入核心（fu_sdk）</strong></summary>
+
+* [会话导入总览](Session-Import-Overview)
+* [WorldBuilder 构建](WorldBuilder-Core)
+* [外部包与 Snappy](IO-Package-and-Snappy)
+* [贴图与实体库发布](IO-Asset-and-Entity-Publishing)
+* [日志与模块注册表](Logging-and-Module-Registry)
+</details>
+
+<details>
+<summary><strong>核心功能分插件</strong></summary>
+
+* [编辑与单位标记](Plugin-Feature-Edit-Mode)
+* [楼层系统](Plugin-Feature-Floor-System)
+* [图层栈](Plugin-Feature-Layer-Stack)
+* [障碍物与墙门](Plugin-Feature-Obstacle-Authoring)
+* [实体素材库](Plugin-Feature-Entity-Library)
+</details>
+
+<details>
+<summary><strong>地图与视觉插件</strong></summary>
+
+* [视觉插件总览](Visual-Plugins-Overview)
+* [场景边界盒](Plugin-Scene-Box)
+* [传送门](Plugin-Portal)
+* [网格对齐](Plugin-Grid-Alignment)
+* [迷雾与光照](Plugin-Simple-Fog)
+* [图像翻转](Plugin-Image-Flip)
+* [拖拽移动](Plugin-Drag-Movement)
+* [自由绘图与墨迹](Plugin-Drawing)
+* [触发区域](Plugin-Areas)
+* [实体图钉笔记](Plugin-Entity-Notes)
+</details>
+
+<details>
+<summary><strong>玩法与规则插件</strong></summary>
+
+* [玩法插件总览](Gameplay-Plugins-Overview)
+* [任务清单](Plugin-Checklist)
+* [资源池](Plugin-Resource-Pool)
+* [角色名册](Plugin-Character-Roster)
+* [背包槽位](Plugin-Backpack)
+* [跟随状态](Plugin-Follow)
+* [先攻追踪](Plugin-Initiative)
+* [掷骰系统](Plugin-Dice)
+* [战役时间](Plugin-Campaign-Time)
+* [D&D 机遇卡](Plugin-DnD-Opportunity)
+</details>
+
+* [CLI 命令参考](CLI-Reference)
+* [常见报错排错](Troubleshooting)
+* [进阶 SDK 内部架构](Advanced-SDK-Internals)
