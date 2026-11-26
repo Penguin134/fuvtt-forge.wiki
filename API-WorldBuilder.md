@@ -65,7 +65,7 @@
 
 > **模块速览**：`MODULE_ID = "feature_floor_system"` | **分类**：核心模块（默认始终启用）
 > **用途**：提供楼层增删改色、顺序重排、玩家已访问楼层记录及全存档楼层目录结构校验。
-> **前提与约束**：`catalog.floors[i]` 仅允许严格 4 个键（严禁添加 `elevation` 字段）；`builder.is_ready()` 须为 `true`。
+> **前提与约束**：`catalog.floors[i]` 仅允许严格 4 个键（注意：请不要添加 `elevation` 字段）；`builder.is_ready()` 须为 `true`。
 
 #### 实例化与最小调用示例
 
@@ -321,7 +321,7 @@ Fu vtt 支持 5 种障碍物语义角色（默认写入当前活动楼层的 `"o
 * 源数据已是闭合多边形顶点时使用 `add_polygon_obstacle` 及语义快捷方法（`add_wall`、`add_door`、`add_window`、`add_glass_wall`、`add_air_cutout`）。
 * 源数据是“起点 `p0_src` -> 终点 `p1_src`”无面积线段时，**必须使用 `add_segment_*` 系列方法**（内部先平移至局部中点再按 `half_width_src` 法线挤出，避免大坐标下 `float32` 精度坍缩）。
 
-> **强制坐标系规则**：**`polygons_src` 中的所有顶点都必须是“以 `center_src` 为原点的局部源坐标（Local Source Coordinates relative to `center_src`）”，绝对不能直接传入地图全局绝对坐标！**
+> **坐标系注意事项**：**`polygons_src` 中的所有顶点均需使用“以 `center_src` 为原点的局部源坐标（Local Source Coordinates relative to `center_src`）”，请不要直接传入地图全局绝对坐标。**
 > 例如：墙体中心在源地图 `(500, 300)`、宽 `200` 高 `32`，则 `center_src = Vector2(500, 300)`，而 `polygons_src` 内的顶点应写为 `[-100, -16]` 到 `[100, 16]`（构建器会按所有局部顶点最大绝对值计算实体包围盒尺寸）。
 
 `polygons_src: Array` 中的**每个元素**支持以下两种结构之一：
@@ -370,7 +370,7 @@ if wall_id.is_empty() or ring_id.is_empty():
 
 ```gdscript
 var obs_sdk: RefCounted = builder.obstacle_authoring()
-var pillar_polys: Array = [[Vector2(-24, -24), Vector2(24, -24), Vector2(24, 24), Vector2(-24, 24)]]
+var pillar_polys: Array = [ [Vector2(-24, -24), Vector2(24, -24), Vector2(24, 24), Vector2(-24, 24)] ]
 var wall_id: String = obs_sdk.add_wall("pillar_1", "石柱", Vector2(256, 256), pillar_polys)
 if wall_id.is_empty():
 	session.add_warning("创建多边形障碍物失败")
@@ -422,12 +422,12 @@ else:
 | `attach_unit_marker(entity_id: String) -> bool` | 为普通实体补充挂载 `comp_unit.gd`（禁止对 `entity_type == "map"` 的底图实体调用）。 |
 | `suppress_entity_fallback_box(entity_id: String) -> bool` | 将无贴图锚点实体的占位色块设为透明并隐藏默认边框（`add_point_light` 内部已自动调用）。 |
 
-### 7.2 `WorldBuilder` 双轨 API 选型、返回值类型差异与防坑警示
+### 7.2 `WorldBuilder` 双轨 API 选型、返回值类型差异与注意事项
 
 部分高频可选能力同时存在于 **`WorldBuilder` 快捷方法**（入口 A）与**分插件 / 扩展模块方法**（入口 B）两条轨道上，两者的**返回值类型**与**模块门控 / 停放行为**存在重要差异：
 
-> **GDScript 特别防坑警示**：**在 GDScript 中，任何非空 `Dictionary`（哪怕内容是 `{"ok": false, "reason": "error"}`）在 `if res:` 条件判断中都为真（truthy）！**
-> 所有返回状态 `Dictionary` 的分插件与扩展模块 API，严禁写成 `if fog.attach_vision(...):`，**必须统一使用 `if bool(res.get("ok", false)):` 判断成败！**
+> **GDScript 返回值判断提示**：**在 GDScript 中，任何非空 `Dictionary`（哪怕内容是 `{"ok": false, "reason": "error"}`）在 `if res:` 条件判断中都为真（truthy）。**
+> 所有返回状态 `Dictionary` 的分插件与扩展模块 API，请不要直接写成 `if fog.attach_vision(...):`，**请统一使用 `if bool(res.get("ok", false)):` 判断调用是否成功。**
 
 | 业务需求 | 入口 A：`WorldBuilder` / 核心构建器方法 | 入口 B：分插件 / 独立模块方法 | 关键差异与选型建议 |
 | :--- | :--- | :--- | :--- |
@@ -458,4 +458,4 @@ else:
 | `get_module_state(module_id: String) -> Dictionary` | 读取当前世界 `world.modules` 中已保存的指定模块状态字典深拷贝（不存在时返回 `{}`）。 | `Dictionary` |
 
 ---
-上一页: [门面与会话](API-Facade-and-Session) | 下一页: [扩展子模块 API](API-Extension-Modules)
+上一页: [SDK 入口与导入会话](API-Facade-and-Session) | 下一页: [扩展子模块 API](API-Extension-Modules)

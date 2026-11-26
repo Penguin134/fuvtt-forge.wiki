@@ -1,6 +1,7 @@
 # 结构化日志 (`LogBus`) 与模块治理 (`ModuleRegistry`)
 
-> 本页收录 `fu_sdk v1.3.0` 的两大横切基础设施：**`LogBus` 结构化分级日志总线（`logging/log_bus.gd`）**与 **`ModuleRegistry` 原生模块启用治理注册表（`plugins/module_registry.gd`）**，并附有仓库内置诊断插件 `mods/sdk-log-console/` 的推荐联调代码模板。
+> 本页收录 **`LogBus` 结构化分级日志总线（`logging/log_bus.gd`）** 与 **`ModuleRegistry` 原生模块启用治理注册表（`plugins/module_registry.gd`）**，并附有 `mods/sdk-log-console/` 的推荐联调代码模板。  
+> **双模复用说明**：`fu_sdk v1.3.0`（局外）与 `fu_runtime v2.0.0`（局内 `runtime.create_logger()` / `runtime.create_module_registry()`）**共享完全一致的 `LogBus` 与 `ModuleRegistry` 实现**，以下所有常量、字段与方法在两套模式中均适用。
 
 ---
 
@@ -8,9 +9,9 @@
 
 * **业务用途**：将导入过程中的调试、信息、警告与错误日志统一收口到有界环形缓冲区，提供实时回调订阅、序列游标读取与面向宿主 `ImportBridge` 的防淹没保护。
 * **模块分类**：核心基础设施（随 `ImportSession` / `WorldBuilder` 自动创建并共享，无需在 `set_enabled_modules` 中开启）。
-* **前置与互斥**：**95% 场景请直接调用 `session.get_logger()` 或 `builder.get_logger()` 获取共享实例**；切勿在业务导入中另行调用 `sdk.create_logger()`，否则新建的独立日志实例会与宿主警告弹窗及 `WorldBuilder` 内置日志完全脱节。
+* **前置与互斥**：**日常场景请直接调用 `session.get_logger()` 或 `builder.get_logger()` 获取共享实例**；请避免在业务导入中另行调用 `sdk.create_logger()`，否则新建的独立日志实例会与宿主警告弹窗及 `WorldBuilder` 内置日志脱节。
 
-### 1.1 手把手实例化与最小调用示例
+### 1.1 实例化与最小调用示例
 
 ```gdscript
 # 1. 从当前导入会话获取共享日志总线（与 builder.get_logger() 为同一实例）
@@ -71,8 +72,8 @@ if not warn_entry.is_empty() and not warnings.is_empty():
 | `get_warnings(since_seq: int = 0) -> Array` | 等价于 `get_entries(LEVEL_WARNING, since_seq, 0)`，快速提取所有警告与错误条目。 |
 | `clear() -> void` / `size() -> int` / `get_last_seq() -> int` | 清空缓冲区（保留自增 `seq`）、查询当前缓存条目数及最新序列号。 |
 
-> **防内存泄漏铁律（`unsubscribe`）与无头校验安全重放 `ERROR`**：
-> 1. **订阅必注销**：在 GDScript 中，通过 `logger.subscribe(func(entry): ...)` 传入的匿名 Lambda `Callable` 会强引用捕获外层变量（如数组或宿主脚本实例）。如果在 `prepare_import()` 结束前未调用 `logger.unsubscribe(token)`，将在无头校验退出时触发 `ObjectDB / resources leaked at exit`。**务必在每一条正常返回和异常提前返回路径上注销订阅。**
+> **内存释放注意事项（`unsubscribe`）与无头校验安全重放 `ERROR`**：
+> 1. **订阅后需注销**：在 GDScript 中，通过 `logger.subscribe(func(entry): ...)` 传入的匿名 Lambda `Callable` 会强引用捕获外层变量（如数组或宿主脚本实例）。如果在 `prepare_import()` 结束前未调用 `logger.unsubscribe(token)`，将在无头校验退出时触发 `ObjectDB / resources leaked at exit`。**请在每一条正常返回和异常提前返回路径上注销订阅。**
 > 2. **安全记录预期内的 `ERROR` 数据**：无头验证器会将任何真正触发的引擎 `ERROR:` stderr 行判定为脚本异常。如果你编写诊断工具需要**将外部文本里的 `[ERROR]` 历史日志重放进 `LogBus` 而不希望引擎打印真实异常**，应先临时关闭 `set_emit_to_engine(false)`，调用 `logger.error(...)` 后再恢复原值：
 >
 > ```gdscript
@@ -90,7 +91,7 @@ if not warn_entry.is_empty() and not warnings.is_empty():
 * **模块分类**：核心基础设施（由 `WorldBuilder` 自动内建并持有，日常启用声明也可直接通过 `builder.set_enabled_modules(...)` 转发）。
 * **前置与互斥**：日常优先使用 `builder.get_module_registry()`（仅在无 `WorldBuilder` 的离线审计中才用 `sdk.create_module_registry(log_bus, session)`）；3 个未编目候选模块（`entity_notes`、`music_board`、`module_example`）不可通过 `set_enabled_modules` 强制启用。
 
-### 2.1 手把手实例化与最小调用示例
+### 2.1 实例化与最小调用示例
 
 ```gdscript
 # 1. 从 WorldBuilder 获取内置模块治理注册表
@@ -120,7 +121,7 @@ if not bool(gate.get("ok", false)) or bool(gate.get("skipped", false)):
   * `STATUS_UNCALOGUED_CANDIDATE = "uncatalogued_candidate"`（未入正式目录的候选模块）
   * `STATUS_UNKNOWN = "unknown"`（未登记的未知模块 ID）
 
-> **重要防坑提醒**：在 GDScript 中，**任何非空 `Dictionary`（哪怕内容是 `{"ok": false, "skipped": true, "reason": "module_disabled:campaign_time"}`）在 `if gate:` 条件判断中都会被视为真值（truthy）**！调用 `check_and_warn()` 或分插件写入接口后，务必使用 `bool(gate.get("ok", false))` 与 `bool(gate.get("skipped", false))` 显式判错。
+> **返回值判断提示**：在 GDScript 中，**任何非空 `Dictionary`（哪怕内容是 `{"ok": false, "skipped": true, "reason": "module_disabled:campaign_time"}`）在 `if gate:` 条件判断中都会被视为真值（truthy）**。调用 `check_and_warn()` 或分插件写入接口后，请使用 `bool(gate.get("ok", false))` 与 `bool(gate.get("skipped", false))` 显式判错。
 
 **`check_and_warn(module_id, action)` 返回字典字段表**：
 

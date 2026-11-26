@@ -114,7 +114,7 @@ if not bool(set_res.get("ok", false)):
 	session.add_warning("挂载实体资源失败：" + str(set_res.get("reason", "unknown")))
 ```
 
-> **防坑提示（`define_resource` 禁止自定义前缀）**：
+> **使用提示（`define_resource` 不支持自定义前缀）**：
 > `define_resource(...)` 与 `validate_definitions_state(...)` 内部强制校验 `source == "resource_pool"`。如果你传入带自定义冒号前缀的 `"my_mod:hp"`，`make_definition` 会将 `source` 解析为 `"my_mod"`，随后直接被拒绝并报错 **`invalid_resource_source`**！正确做法是：**调用 `define_resource("hp", ...)` 时传入无冒号的短键 `"hp"`**（会自动补全为 `"resource_pool:hp"`），然后在调用 `set_entity_resource(hero_id, "resource_pool:hp", ...)` 时传入补全后的完整 `"resource_pool:hp"`。
 
 ### 2.2 核心常量与完整 Schema 字段表
@@ -339,7 +339,7 @@ if not bool(comb_res.get("ok", false)):
 
 > **跨战役 `world_id` 警告与 Schema v2 重要约束**：
 > * 宿主载入世界时 `apply_module_state` 会比对 `world_id` 与目标战役 UID：当传入的 `world_id` 不是 `"campaign:<32hex>"` 形式时，SDK 会发出一条兼容警告（建议同时通过 `attach_combatant` 为参战棋子挂载实体先攻组件）。
-> * **Schema v2 严禁在 `members[i]` 内自带 `"initiative"` 字段**：在 `schema == 2` 下若 `members[i]` 包含 `"initiative"`，校验会直接拒绝并返回 **`schema2_forbids_member_initiative`**！各参战单位的先攻值（`count`）与修正（`modifier`）必须通过 `attach_combatant(...)` / `make_combatant_state(...)` 挂载到实体组件上。
+> * **注意：Schema v2 请不要在 `members[i]` 内写入 `"initiative"` 字段**：在 `schema == 2` 下若 `members[i]` 包含 `"initiative"`，校验会拒绝并返回 **`schema2_forbids_member_initiative`**；各参战单位的先攻值（`count`）与修正（`modifier`）请通过 `attach_combatant(...)` / `make_combatant_state(...)` 挂载到实体组件上。
 
 **根状态 `state` 字段表（`default_state` / `validate_state`）**：
 
@@ -424,8 +424,8 @@ if not bool(combo_res.get("ok", false)):
 
 * **业务配额与枚举常量**：`MODULE_VERSION = 1`、`SCHEMA_VERSION = 5`、`WORKSPACE_SCHEMA_VERSION = 4`、`HISTORY_SCHEMA = "fus.candidate.dice.history.v1"`、`RESULT_SCHEMA = "fus.candidate.dice.result.v1"`、`DICE_TYPES = {"d4": 4, "d6": 6, "d8": 8, "d10": 10, "d12": 12, "d20": 20, "d100": 100}`、`THEMES = ["royal_ember_resin", "godot_blue_cat_eye"]`、`VISIBILITIES = ["public", "private"]`、`PRESENTATIONS = ["queued", "presenting", "presented", "failed", "cancelled", "skipped"]`、`MAX_INPUT_LENGTH = 256`、`MAX_PHYSICAL_DICE = 20`（`d100` 计 2 颗物理骰）、`MAX_MODIFIER = 9999`、`MAX_TOTAL = 999999`、`MAX_COMBOS = 32`、`MAX_HISTORY = 512`、`MAX_HISTORY_PHYSICAL_DICE = 1024`、`MAX_SEGMENTS = 256`、`MAX_PACKED_BYTES = 2 MiB`、`MAX_SEGMENT_BYTES = 512 KiB`、`MAX_TOTAL_RECORDS = 32768`。
 
-> **两个极易踩坑的硬性校验规则**：
-> 1. **`simple_result` 与 `animate` 互斥**：在 Workspace v4 中，**`simple_result = true` 与 `animate = true` 绝对互斥**，同时为 `true` 会触发 **`dice_presentation_invalid`**（调用 `default_workspace(animate, simple_result, ...)` 时若传入 `animate = true`，内部会自动将 `simple_result` 强制置为 `false`）。
+> **两项需要注意的校验规则**：
+> 1. **`simple_result` 与 `animate` 互斥**：在 Workspace v4 中，**`simple_result = true` 与 `animate = true` 彼此互斥**，同时为 `true` 会触发 **`dice_presentation_invalid`**（调用 `default_workspace(animate, simple_result, ...)` 时若传入 `animate = true`，内部会自动将 `simple_result` 置为 `false`）。
 > 2. **快捷组合 `combos[*].expr` 使用 `allow_legacy = false` 校验**：通用表达式支持 `d4/d6/d8/d10/d12/d20/d100/d%`、`+`/`-`（累计常数修正 `|mod| <= 9999`）以及 **`burst(expr[, 1..10])`**；而 **`adv(...)` / `dis(...)` 仅在 `allow_legacy = true`（历史回放校验）时放行**，在 `combos` 或 `add_combo` 中会被拒收并报错 **`dice_rule_unavailable`**。
 
 **根状态 `state` v5 字段表（`default_state` / `validate_state`）**：

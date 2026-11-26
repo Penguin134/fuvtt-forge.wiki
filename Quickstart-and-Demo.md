@@ -1,6 +1,6 @@
-# 快速上手：初始化、编写并构建一个完整 Demo
+# 快速上手：初始化、编写并构建局外导入 Demo（`fus.session-plugin.v1`）
 
-> **适用版本**：`fu_sdk v1.3.0`（打包时 CLI 会自动将整套 SDK 内嵌至包内 `lib/fu_sdk/`，终端玩家无需任何前置依赖）。
+> **适用版本**：`fu_sdk v1.3.0` / `fus.session-plugin.v1`（打包时 CLI 会自动将整套 SDK 内嵌至包内 `lib/fu_sdk/`，终端玩家无需任何前置依赖）。若你希望开发**局内桌面表现模块（`fus.desktop-module.v1`）**或**联机世界模块（`fus.plugin.v2`）**，请直接阅读 [局内模块快速上手与双协议模板解析](In-World-Quickstart-and-Templates)。
 
 本节通过一个最小但功能完整的实例——**房间 JSON 导入器（`room-json-demo`）**，演示从配置环境、生成目录骨架、定义输入 JSON 字段、编写带逐行注释的代码到打包进游戏测试的完整闭环。
 
@@ -14,10 +14,10 @@
 
 ```ini
 # 本地 Steam Fu vtt 客户端安装目录（包含 FUS.exe 的目录；仅离线 sync 和 inspect-client 命令需要）
-FUVTT_INSTALL_DIR=D:/SteamLibrary/steamapps/common/fuvtt
+FUVTT_INSTALL_DIR=<your-steam-library>/steamapps/common/fuvtt
 
-# 可选：Godot 4.8-beta1 Mono 控制台版可执行文件（仅 verify-host 命令行无头冒烟测试需要）
-GODOT_BIN=D:/Tools/Godot_v4.8-beta1_mono_win64_console.exe
+# 可选：Godot 4.8-beta1 Mono 控制台版可执行文件（仅 verify-host 无头测试与 .fup 打包需要）
+GODOT_BIN=<your-toolchains>/Godot_v4.8-beta1_mono_win64_console.exe
 
 # 构建产物与临时缓存目录（保持默认在工作区内即可）
 BUILD_DIR=build
@@ -126,7 +126,7 @@ mods/room-json-demo/
 ```gdscript
 extends RefCounted
 
-# 打包态与开发态下的 fu_sdk 门面脚本相对路径
+# 打包态与开发态下的 fu_sdk 入口脚本相对路径
 const _SDK_PACKAGED_REL_PATH: String = "lib/fu_sdk/v1.gd"
 const _SDK_DEV_REL_PATH: String = "../../shared/sdk/fu_sdk/v1.gd"
 
@@ -470,18 +470,18 @@ python shared/tools/fuvtt_cli.py verify-host room-json-demo --sample path/to/sam
   1. 确保已在 `.env.local` 中填写 `FUVTT_INSTALL_DIR`（包含 `FUS.exe` 的游戏安装目录）。
   2. 执行 `python shared/tools/fuvtt_cli.py sync room-json-demo --allow-same-version`，工具会自动将插件解压至 `<FUVTT_INSTALL_DIR>/FUS_Data/session_plugins/` 并安全更新注册表与逐文件 SHA-256 哈希。
   3. 启动游戏客户端（若游戏已处于打开状态，进入会话管理页 -> 插件面板点击“刷新”即可加载）；在会话管理页点击“导入 .roomjson 房间”并选择 `sample_room.roomjson` 即可生成跑团存档。
-  4. **防踩坑提示**：切勿手工直接修改客户端已解压目录内的 `.gd` 文件，否则客户端防篡改校验会报 `plugin_files_changed` 并自动禁用插件。
+  4. **注意事项**：请不要手工直接修改客户端已解压目录内的 `.gd` 文件，否则客户端防篡改校验会报 `plugin_files_changed` 并自动禁用插件。
 
-**CLI 工具全部 7 个子命令速查表**（完整参数详见 [CLI 工具全解与排错指南](CLI-and-Troubleshooting)）：
+**CLI 工具全部 7 个子命令速查表**（完整参数请参阅 [CLI 工具指南与排错速查表](CLI-and-Troubleshooting)）：
 
 | 子命令 | 用途说明 | 常用参数说明 |
 | :--- | :--- | :--- |
-| `init` | 从模板创建合规新插件骨架 | `<mod-name>`（kebab-case 目录名）、`--name`、`--ext`（可多次传入）、`--action-label`、`--description`、`--force` |
-| `validate` | 执行宿主等价静态契约与安全校验 | `<mod-name>` 或 `--all`、`--include-template` |
-| `build` | 自动内嵌 `fu_sdk` 并生成确定性 ZIP 包 | `<mod-name>` 或 `--all`、`--include-template`、`--bump-dev`、`--no-sdk` |
-| `serve` | 启动本地 HTTP 插件更新源服务 | `--host 127.0.0.1`、`--port 8765` |
-| `sync` | 离线原子部署到客户端插件目录并更新注册表 | `<mod-name>` 或 `--all`、`--include-template`、`--allow-same-version`、`--dry-run`、`--target-dir` |
-| `verify-host` | 调用隔离无头引擎编译全部脚本并执行导入往返冒烟 | `<mod-name>` 或 `--all`、`--include-template`、`--sample <测试文件路径>`、`--godot-bin`、`--timeout 120` |
-| `inspect-client` | 提取客户端 Embedded PCK 并巡检宿主契约是否随游戏更新变动 | `--extract`、`--diff`、`--fail-on-change`、`--exe-path`、`--extracted-dir`、`--json` |
+| `init` | 从三模式模板创建合规新插件骨架 | `<mod-name>`、`--mode {session-plugin,desktop-module,world-plugin}`、`--schema`、`--namespace`、`--pack-file`、`--name`、`--ext`、`--action-label`、`--description`、`--force` |
+| `validate` | 执行三协议宿主等价静态契约与安全校验 | `<mod-name>` 或 `--all`、`--include-template` |
+| `build` | 自动内嵌 `fu_sdk` / `fu_runtime` 并生成 `.zip` 或 `.fup` 包 | `<mod-name>` 或 `--all`、`--include-template`、`--bump-dev`、`--no-sdk`、`--godot-bin` |
+| `serve` | 启动本地 HTTP 插件更新源服务（同时托管 `.zip` 与 `.fup`） | `--host 127.0.0.1`、`--port 8765` |
+| `sync` | 离线原子部署到客户端插件目录并更新注册表 | `<mod-name>` 或 `--all`、`--include-template`、`--allow-same-version`、`--dry-run`、`--target-dir`、`--godot-bin` |
+| `verify-host` | 调用隔离无头引擎编译全部脚本并执行契约或 FUS 宿主联动验证 | `<mod-name>` 或 `--all`、`--include-template`、`--sample <测试文件路径>`、`--godot-bin`、`--fus-repo [PATH]`、`--timeout 120` |
+| `inspect-client` | 提取客户端 Embedded PCK 并巡检 Steam/Git 双源宿主契约变动 | `--extract`、`--source {auto,steam,git,both}`、`--git-ref`、`--fus-repo`、`--diff`、`--fail-on-change`、`--exe-path`、`--extracted-dir`、`--json` |
 
-> **上一页**：[上手前必读：核心对象关系与调用总览](Getting-Started) · **下一页**：[清单规范与生命周期](Manifest-and-Lifecycle)
+> **上一页**：[上手导读：双模架构、对象关系与常见问题](Getting-Started) · **下一页**：[局内模块上手与模板解析](In-World-Quickstart-and-Templates)

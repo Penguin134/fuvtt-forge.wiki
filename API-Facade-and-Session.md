@@ -1,18 +1,18 @@
-# 门面工厂与导入会话：`FuSdk` 与 `ImportSession`
+# SDK 入口与导入会话：`FuSdk` 与 `ImportSession`
 
-> 本页收录 `fu_sdk/v1.gd`（`v1.3.0`）顶层门面对象 `FuSdk` 的全部实例工厂与类型强转方法，以及导入会话上下文 `ImportSession` 的全部公开接口。底层的 `fu_sdk/utils/` 静态工具层已迁移至 [进阶附录：SDK 内部架构与 utils 安全克隆原语](Advanced-SDK-Internals-and-Utils)。
+> 本页收录 `fu_sdk/v1.gd`（`v1.3.0`）SDK 入口对象 `FuSdk` 的全部子模块创建与类型强转方法，以及导入会话上下文 `ImportSession` 的全部公开接口。底层的 `fu_sdk/utils/` 静态工具层已迁移至 [进阶附录：SDK 内部架构与 utils 安全克隆原语](Advanced-SDK-Internals-and-Utils)。
 
-## 1. `FuSdk` 门面类（`fu_sdk/v1.gd`）
+## 1. `FuSdk` SDK 入口类（`fu_sdk/v1.gd`）
 
-通过动态加载 `v1.gd` 并调用 `.new()` 获得的顶层工厂与工具实例。包含公开常量：
+通过动态加载 `v1.gd` 并调用 `.new()` 获得的 SDK 入口与工具实例。包含公开常量：
 
 * `SDK_VERSION: String = "1.3.0"`
 
-### 1.1 核心上下文、日志治理与子模块工厂方法
+### 1.1 核心上下文、日志治理与子模块创建方法
 
 #### `_init(custom_adapter_script: Script = null) -> void`
 
-* **用途**：门面构造函数（通过 `sdk_script.new()` 自动触发）。自动加载默认适配器、日志总线 `logging/log_bus.gd`、模块治理注册表 `plugins/module_registry.gd` 与素材库写入器 `modules/entity_library_writer.gd`，并为 `ImportSession` 和 `WorldBuilder` 预注入默认脚本句柄。
+* **用途**：SDK 入口构造函数（通过 `sdk_script.new()` 自动触发）。自动加载默认适配器、日志总线 `logging/log_bus.gd`、模块治理注册表 `plugins/module_registry.gd` 与素材库写入器 `modules/entity_library_writer.gd`，并为 `ImportSession` 和 `WorldBuilder` 预注入默认脚本句柄。
 * **参数**：
   * `custom_adapter_script` (`Script`，可选，默认 `null`)：自定义宿主适配器脚本对象；仅在单元测试注入模拟适配器时传入，常规插件开发保持默认 `null` 即可。
 * **返回值**：无（`void`）。
@@ -98,7 +98,7 @@
 | 方法签名 | 参数说明 | 转换规则与返回值 (`bool` / `String` / `int` / `float`) |
 | :--- | :--- | :--- |
 | `coerce_bool(value: Variant, fallback: bool = false) -> bool` | `value` (`Variant`)：待转换值；`fallback` (`bool`，默认 `false`)：回退值。 | 原生 `bool` 原样返回；非零 `int` 或非零有限 `float` 返回 `true`（`0` / `0.0` 返回 `false`）；`String` / `StringName` 剥离头部 BOM 与首尾空白并转小写后，`"true"` / `"1"` / `"yes"` / `"on"` 返回 `true`，`"false"` / `"0"` / `"no"` / `"off"` 返回 `false`；其余情况（含 `null`、`NaN`、`Inf`）返回 `fallback`。 |
-| `coerce_string(value: Variant, fallback: String = "") -> String` | `value` (`Variant`)：待转换值；`fallback` (`String`，默认 `""`)：回退值。 | **严格检查 `typeof(value) == TYPE_STRING`**，命中时原样返回该 `String`（**不自动剥离 UTF-8 BOM**）；若为 `null`、数字、容器或 `StringName`，一律返回 `fallback`，绝不会把 `null` 拼成 `"Null"`。若需剥离 BOM 或前后空白，请显式调用 `ValidationUtils.strip_leading_bom()` 或 `strip_bom_and_edges()`。 |
+| `coerce_string(value: Variant, fallback: String = "") -> String` | `value` (`Variant`)：待转换值；`fallback` (`String`，默认 `""`)：回退值。 | **严格检查 `typeof(value) == TYPE_STRING`**，命中时原样返回该 `String`（**不自动剥离 UTF-8 BOM**）；若为 `null`、数字、容器或 `StringName`，一律返回 `fallback`，不会把 `null` 拼成 `"Null"`。若需剥离 BOM 或前后空白，请显式调用 `ValidationUtils.strip_leading_bom()` 或 `strip_bom_and_edges()`。 |
 | `coerce_int(value: Variant, fallback: int = 0) -> int` | `value` (`Variant`)：待转换值；`fallback` (`int`，默认 `0`)：回退值。 | 原生 `int` 直接返回；有限 `float` 若在 64 位有符号整数范围内截断为 `int`；字符串剥离首尾空白后支持精确十进制 64 位整数（超界溢出返回 `fallback`）以及无超界的浮点样式整数字符串；其余返回 `fallback`。 |
 | `coerce_float(value: Variant, fallback: float = 0.0) -> float` | `value` (`Variant`)：待转换值；`fallback` (`float`，默认 `0.0`)：回退值。 | 原生 `int` 或有限 `float` 转为 `float` 返回；合法数值字符串解析后若有限（非 `NaN`/`Inf`）则返回对应 `float`；其余情况返回 `fallback`。 |
 
@@ -162,7 +162,7 @@
 
 #### `validate_sprite_path(sprite_ref: String) -> String`
 
-* **用途**：校验贴图引用字符串是否符合客户端白名单协议：允许 `""`（无贴图占位）、`asset://`（扩展名 `png/jpg/jpeg/webp/bmp`）以及内置 `res://`（扩展名 `png/jpg/jpeg/webp/bmp/svg`）；严禁传入 `user://`、本地绝对路径或 `.gif` 动图。
+* **用途**：校验贴图引用字符串是否符合客户端白名单协议：允许 `""`（无贴图占位）、`asset://`（扩展名 `png/jpg/jpeg/webp/bmp`）以及内置 `res://`（扩展名 `png/jpg/jpeg/webp/bmp/svg`）；注意不支持传入 `user://`、本地绝对路径或 `.gif` 动图。
 * **参数**：`sprite_ref` (`String`，必填) — 待校验的贴图路径字符串。
 * **返回值**：`String`。合法时返回规范化后的路径；非法时记录警告并返回 `""`。
 
@@ -180,7 +180,7 @@
 * **参数**：
   * `source_path` (`String`，必填)：宿主传入的源文件路径（用于计算 `sha256` 与 `source_bytes`）。
   * `counts_override` (`Dictionary`，可选，默认 `{}`)：需要覆盖填入的各类元素统计数（未提供的键自动补 `0`）。
-  * `remote_assets` (`Dictionary`，可选，默认 `{}`)：待下载远端网络图片清单字典，**键（Key）必须为 `http://` 或 `https://` URL，值（Value）为预估像素面积 `int`**（切勿放入本地相对路径）。
+  * `remote_assets` (`Dictionary`，可选，默认 `{}`)：待下载远端网络图片清单字典，**键（Key）须为 `http://` 或 `https://` URL，值（Value）为预估像素面积 `int`**（请不要放入本地相对路径）。
   * `decoded_bytes` (`int`，可选，默认 `-1`)：解压或解析后的逻辑数据字节数；传负数时自动回退为 `source_bytes`。
   * `display_name` (`String`，可选，默认 `""`)：可读的场景/世界标题；传空时自动提取源文件名（不含扩展名）。
 * **返回值**：`Dictionary`，固定包含以下 8 个顶层字段：
@@ -220,4 +220,4 @@
 
 如你在编写自定义子脚本时需要复用 SDK 同款的十六进制 UID/SHA-256 校验、UTF-8 BOM/NUL 清理、严格 64 位整数解析或有界深拷贝原语，请查阅 [进阶附录：SDK 内部架构与 utils 安全克隆原语](Advanced-SDK-Internals-and-Utils)（含 `load(".../utils/<name>.gd") as Script` 的完整静态调用示范）。
 
-> **上一页**：[清单规范与生命周期](Manifest-and-Lifecycle) · **下一页**：[WorldBuilder 与五大核心插件 SDK](API-WorldBuilder)
+> **上一页**：[世界插件、自定义组件与联机同步 API](API-World-Plugins-and-Sync) · **下一页**：[WorldBuilder 与五大核心插件 SDK](API-WorldBuilder)

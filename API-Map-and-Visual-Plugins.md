@@ -96,7 +96,7 @@ builder.set_enabled_modules(["areas", "portal"])
 var areas_sdk: RefCounted = builder.areas()
 var portal_sdk: RefCounted = builder.portal()
 
-var rect_poly: Array = [[Vector2(-40.0, -40.0), Vector2(40.0, -40.0), Vector2(40.0, 40.0), Vector2(-40.0, 40.0)]]
+var rect_poly: Array = [ [Vector2(-40.0, -40.0), Vector2(40.0, -40.0), Vector2(40.0, 40.0), Vector2(-40.0, 40.0)] ]
 var a_res: Dictionary = areas_sdk.add_area_entity("gate_a", "传送门A", Vector2(120.0, 120.0), Vector2(80.0, 80.0), rect_poly)
 var b_res: Dictionary = areas_sdk.add_area_entity("gate_b", "传送门B", Vector2(640.0, 120.0), Vector2(80.0, 80.0), rect_poly)
 var link_res: Dictionary = portal_sdk.link_pair(str(a_res.get("entity_id", "")), str(b_res.get("entity_id", "")), "hall_gate")
@@ -368,7 +368,7 @@ if not bool(stroke_res.get("ok", false)):
 ### 7.2 坐标体系与核心常量
 
 > **重要坐标提醒（防止画笔偏离地图）**：
-> * **与 `WorldBuilder` 的 `_src` 源坐标不同**：`drawing.make_stroke_item(..., coords="world")` 与 `drawing.make_text_item(..., coords="world")` 期望传入的是**已经换算后的世界坐标**，**严禁直接传入未换算的源图 `_src` 像素坐标**！如果你手头是源图坐标 `pt_src: Vector2`，**必须先调用 `builder.to_world_pos(pt_src)` 进行换算**；同时 `floor` 必须为合法 32 位小写十六进制 `floor_uid`，且点坐标满足 `maxf(absf(pt.x), absf(pt.y)) <= 10000000.0`。
+> * **与 `WorldBuilder` 的 `_src` 源坐标不同**：`drawing.make_stroke_item(..., coords="world")` 与 `drawing.make_text_item(..., coords="world")` 期望传入的是**已经换算后的世界坐标**，**注意请不要直接传入未换算的源图 `_src` 像素坐标**；如果你手头是源图坐标 `pt_src: Vector2`，**请先调用 `builder.to_world_pos(pt_src)` 进行换算**；同时 `floor` 须为合法 32 位小写十六进制 `floor_uid`，且点坐标满足 `maxf(absf(pt.x), absf(pt.y)) <= 10000000.0`。
 > * **屏幕空间坐标（`coords == "screen"`）**：`floor` 会被强制置为 `""`（若非空会校验失败），且所有点坐标的 `x`、`y` 分量均须归一化在 `[0.0, 1.0]` 区间内。
 
 * **工具与枚举常量**：
@@ -461,7 +461,7 @@ if not bool(stroke_res.get("ok", false)):
 builder.set_enabled_modules(["areas"])
 var areas_sdk: RefCounted = builder.areas()
 
-var trap_poly: Array = [[Vector2(-80.0, -80.0), Vector2(80.0, -80.0), Vector2(80.0, 80.0), Vector2(-80.0, 80.0)]]
+var trap_poly: Array = [ [Vector2(-80.0, -80.0), Vector2(80.0, -80.0), Vector2(80.0, 80.0), Vector2(-80.0, 80.0)] ]
 var area_res: Dictionary = areas_sdk.add_area_entity(
 	"trap_fire", "火焰陷阱区", Vector2(400.0, 400.0), Vector2(160.0, 160.0), trap_poly, 2.0
 )

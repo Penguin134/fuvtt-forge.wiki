@@ -1,129 +1,98 @@
-# Fu vtt Mod 开发 SDK Wiki（`fu_sdk v1.3.0`）
+# Fu vtt Mod 开发 SDK Wiki（`fu_sdk v1.3.0` + `fu_runtime v2.0.0`）
 
-> **适用版本基准**：Steam Playtest `v0.0.57–v0.0.62`（基准 `v0.0.60`） · 插件协议 `fus.session-plugin.v1`（`host_api = 1`） · 共享库 `fu_sdk v1.3.0`
+> **适用版本基准**：Steam Playtest `v0.0.65`（向下兼容 `v0.0.57–v0.0.62`） · 支持三类插件协议：**`fus.session-plugin.v1`**（局外会话导入）、**`fus.desktop-module.v1`**（局内纯本机表现）与 **`fus.plugin.v2`**（局内联机世界扩展） · 共享库 `fu_sdk v1.3.0` & `fu_runtime v2.0.0`
 
-欢迎查阅 **Fu vtt** 会话导入插件开发 Wiki。
+欢迎查阅 **Fu vtt** 双模 Mod 开发 Wiki。
 
-你**无需事先学习 Godot 引擎或 C# 底层框架**即可开始开发插件：Fu vtt 的 Mod 脚本使用 **GDScript**（文件后缀 `.gd`，语法接近带类型注解的 Python）编写，打包与本地验证工具链基于零第三方依赖的 Python 3.10+ 标准库运行。如需查阅基础 GDScript 语法，可参考 Godot 官方文档（[中文文档](https://docs.godotengine.org/zh-cn/4.x/tutorials/scripting/gdscript/gdscript_basics.html) | [English Docs](https://docs.godotengine.org/en/stable/tutorials/scripting/gdscript/gdscript_basics.html)）。
+> “双模” 是指 SDK 同时涵盖**局外模块 API**（`fu_sdk`，在进入跑团世界前的会话管理页将外部地图或战役文件导入为 `.world` 存档）与**局内模块 API**（`fu_runtime`，进入跑团桌面世界后实时运行本机表现模块或联机世界扩展）。
 
-整套文档按使用阶段与 SDK 功能模块拆分，涵盖插件能力边界、核心对象心智模型、世界空间与类型对照、带逐段注释的完整 Demo、`plugin.json` 清单与生命周期、核心世界构建器、扩展 I/O 子模块、18 个桌面/玩法分插件 SDK、日志与模块治理、CLI 工具排错以及进阶底层工具附录。
+开发纯 `.zip` 形式的局外导入插件（`fus.session-plugin.v1`）或纯本机桌面表现模块（`fus.desktop-module.v1`），你**无需事先学习 C# 宿主源码或安装重型编译环境**：Mod 脚本使用 **GDScript**（`.gd`，语法接近带类型注解的 Python）编写，打包与热更新工具链基于零第三方依赖的 Python 3.10+ 标准库运行（仅构建带 `content.pck` 的 `fus.plugin.v2` 世界插件或运行 `verify-host` 无头验证时，需要配置本机 Godot 4.8-beta1 Mono 控制台可执行文件）。如需查阅基础 GDScript 语法，可参考 Godot 官方文档（[中文文档](https://docs.godotengine.org/zh-cn/4.x/tutorials/scripting/gdscript/gdscript_basics.html) | [English Docs](https://docs.godotengine.org/en/stable/tutorials/scripting/gdscript/gdscript_basics.html)）。
 
 ## Wiki 页面导航
 
 | 页面 | 核心内容说明 | 推荐阅读时机 |
 | :--- | :--- | :--- |
-| [首页：能力边界与全局 API 索引](Home) | 开放能力边界、世界空间层级、数据类型对照、全量目标索引表 | 第一次接触 Fu vtt 插件开发时必读 |
-| [上手前必读：核心对象关系与调用总览](Getting-Started) | `sdk`/`session`/`builder`/`logger`/`module_registry`/`plugin_sdk`/I/O 模块关系图、25 行黄金骨架、双轨 API 选型与字典判错防坑 | 写第一行代码前花 5 分钟建立整体心智模型 |
-| [快速上手：从零构建并导入完整 Demo](Quickstart-and-Demo) | 从配置环境、`init` 生成脚手架、定义输入 JSON、编写带注释代码到打包进游戏的端到端闭环 | 动手跑通第一个可进游戏的 Mod 时阅读 |
-| [清单规范与生命周期](Manifest-and-Lifecycle) | `plugin.json` 全部字段与校验规则、`lib/fu_sdk/` 自动内嵌加载机制、`inspect_import`/`prepare_import` 两阶段钩子 | 编写自定义配置面板与规划导入流程时查阅 |
-| [门面工厂 (`FuSdk`) 与导入会话 (`ImportSession`)](API-Facade-and-Session) | `FuSdk` 工厂与标量清洗、`ImportSession` 配置读取/图片归档/预检返回构造 | 处理配置项、取消状态与预检返回字典时查阅 |
-| [WorldBuilder 与五大核心插件 SDK](API-WorldBuilder) | `WorldBuilder` 初始化、楼层/图层、多场景、实体/多边形墙门、23 个快捷入口及 5 大核心模块 SDK | 编写核心地图、楼层图层、棋子与物理墙门时随时查表 |
-| [扩展子模块 API](API-Extension-Modules) | `PackageSource`（ZIP/目录读取）、`AssetPublisher`（图片校验转码发布）、`EntityLibraryWriter`（全局素材库）、`SnappyCodec` | 导入复杂压缩包、本地贴图或写入全局生物库时查阅 |
-| [地图、迷雾光照与视觉插件 SDK](API-Map-and-Visual-Plugins) | `scene_box`、`portal`、`grid_alignment`、`simple_fog`、`image_flip`、`drag_movement`、`drawing`、`areas`、`entity_notes` | 构建场景传送盒、迷雾视野光源、矢量绘板与区域触发时查阅 |
-| [玩法、数值、角色与规则插件 SDK](API-Gameplay-Plugins) | `checklist`、`resource_pool`、`character_roster`、`backpack`、`follow`、`candidate_initiative`、`dice` 与 Playtest 阻塞模块 | 导入任务清单、资源条、背包、先攻表与规则数据时查阅 |
-| [结构化日志 (`LogBus`) 与模块治理](API-Logging-and-Module-Registry) | `LogBus` 环形缓冲与宿主 `100 / 7000` 安全警告上限、`ModuleRegistry` 33 个模块目录、`preserve`/`skip` 策略与探针 | 排查日志、配置可选模块启用范围与兼容策略时查阅 |
-| [CLI 工具全解、玩家安装与排错指南](CLI-and-Troubleshooting) | `fuvtt_cli.py` 7 大命令参数详解、DM/玩家安装流程与常见错误码速查表 | 打包、热更新联调、无头验证或遇到报错时查阅 |
-| [进阶附录：SDK 内部架构与 utils 安全克隆原语](Advanced-SDK-Internals-and-Utils) | `fu_sdk` 内部架构、`DagCloner`/`BoundedCloner`/`ValueUtils`/`ValidationUtils` 静态工具加载与全量方法参考 | 编写自定义子脚本需复用 SDK 同款底层校验或深拷贝时查阅 |
+| [首页：能力边界与全局 API 索引](Home) | 协议能力对照、世界空间层级、数据类型对照、全量目标索引表 | 第一次接触 Fu vtt 插件开发 |
+| [Getting-Started：架构与核心对象总览](Getting-Started) | 局外导入 vs 局内模块选型、`fu_sdk` / `fu_runtime` 对象关系图、骨架 | 写第一行代码前花 5 分钟熟悉整体框架 |
+| [局外导入 Demo：`fus.session-plugin.v1`](Quickstart-and-Demo) | 从 `init` 生成mod基础模板、定义输入 JSON、编写带注释 `entry.gd` 到导入游戏的端到端闭环 | 开发地图/战役导入器（`.zip`）时阅读 |
+| [局内模块上手与模板：`desktop-module` / `world-plugin`](In-World-Quickstart-and-Templates) | 基于 `_template-desktop-module` 与 `_template-world-plugin` 从零跑通 `.zip` 桌面表现与 `.fup` 世界扩展 | 开发桌面 HUD、覆盖层、组件或联机扩展时阅读 |
+| [清单规范与生命周期](Manifest-and-Lifecycle) | `fus.session-plugin.v1` / `fus.desktop-module.v1` / `fus.plugin.v2` 清单字段、`.fup` 校验与局外局内模块的生命周期 | 配置 `plugin.json`、依赖、混合模式与包安全限制时查阅 |
+| [局内桌面与运行时 API (`fu_runtime`)](API-Runtime-Desktop-Modules) | `v2.gd` 运行时入口、`DesktopApiHelper`（26 方法）、`HookHelper`（61 内置 + 自定义事件）、`world.overlays` 与 `mount_node` | 编写局内事件监听、生命查询或画布覆层时查阅 |
+| [世界插件、自定义组件与联机同步 API (`fu_runtime`)](API-World-Plugins-and-Sync) | `CompBase` 与 `public_state`、`EntityComponentPage` 撤销、`WorldModuleState` 三阶段持久化、`network.*` 与桌面 UI 槽位 | 编写 `fus.plugin.v2` 组件、同步与面板时查阅 |
+| [SDK 入口 (`FuSdk`) 与导入会话 (`ImportSession`)](API-Facade-and-Session) | `FuSdk` 入口与标量清洗、`ImportSession` 配置读取/图片归档/预检返回构造 | 编写 `fus.session-plugin.v1` 导入脚本时查阅 |
+| [WorldBuilder 与五大核心插件 SDK](API-WorldBuilder) | `WorldBuilder` 初始化、楼层/图层、多场景、实体/多边形墙门与 5 大核心模块 SDK | 编写局外导入地图、棋子与物理墙门时查表 |
+| [扩展子模块 API](API-Extension-Modules) | `PackageSource`（ZIP/目录读取）、`AssetPublisher`（图片校验转码发布）、`EntityLibraryWriter`、`SnappyCodec` | 导入复杂压缩包、本地贴图或写入全局生物库时查阅 |
+| [地图、迷雾光照与视觉插件 SDK](API-Map-and-Visual-Plugins) | `scene_box`、`portal`、`grid_alignment`、`simple_fog`、`image_flip`、`drag_movement`、`drawing`、`areas`、`entity_notes` | 在导入器中配置传送盒、迷雾、绘板与区域时查阅 |
+| [玩法、数值、角色与规则插件 SDK](API-Gameplay-Plugins) | `checklist`、`resource_pool`、`character_roster`、`backpack`、`follow`、`candidate_initiative`、`dice` 与阻塞模块 | 在导入器中写入任务清单、背包与先攻数据时查阅 |
+| [结构化日志 (`LogBus`) 与模块注册表 (`ModuleRegistry`)](API-Logging-and-Module-Registry) | `LogBus` 环形缓冲与宿主 `100 / 7000` 警告上限、`ModuleRegistry` 模块目录与 `"preserve"`/`"skip"` 策略 | 在局外或局内插件中审计日志与模块状态时查阅 |
+| [CLI 工具指南、安装流程与排错速查表](CLI-and-Troubleshooting) | `fuvtt_cli.py` 命令行用法（含 `--mode` / `.fup` / `--fus-repo`）、安装流程与双模错误码速查表 | 打包、热更新联调、无头验证或遇到报错时查阅 |
+| [进阶附录：双模 SDK 内部架构与 utils 安全原语](Advanced-SDK-Internals-and-Utils) | `fu_sdk` 6 层架构、`fu_runtime v2.0.0` 零重复复用架构与 `utils/*.gd` 静态工具全量参考 | 需理解内部相对加载或复用同款校验/深拷贝原语时查阅 |
 
-## 1. 概览与基础概念映射（零 Godot 基础前置说明）
+## 1. 概览与基础概念映射
 
-### 1.1 当前插件系统定位与能力边界
+### 1.1 三协议定位与能力边界对比（`v0.0.65`）
 
-Fu vtt 当前处于 Steam Playtest 阶段（`v0.0.57–v0.0.62`）。现役客户端对第三方开发者开放的扩展形态为**离线会话导入插件（`fus.session-plugin.v1`，`host_api = 1`）**。
+Fu vtt 现役客户端同时支持以下三类外部扩展协议，开发者可按目标能力自由选用（亦可在 `fus.plugin.v2` 中可选携带 `import_extensions` + `entry` 实现混合扩展）：
 
-插件在后台工作线程中按需实例化运行：输入是用户在客户端选择的外部文件（如 `.json`、`.uvtt`、`.zip` 战役包等）与插件面板配置；输出是一份符合 Fu vtt 规范的内存世界数据结构（`fus.practice.world` v3），由客户端自动校验、烘焙物理碰撞并落盘为可多人联机的 `.world` 存档。
+| 能力维度 | `fus.session-plugin.v1`（局外导入） | `fus.desktop-module.v1`（局内本机） | `fus.plugin.v2`（局内联机世界） |
+| :--- | :--- | :--- | :--- |
+| **运行与安装形态** | `.zip`；会话页后台线程 `RefCounted` 瞬态运行并产出 `.world` | 纯 `.zip` 直挂；进桌运行 `ExtensionBase`，需设置 `local_only: true` | `.fup`（`content.pck` + `SHA256SUMS.txt`）；进桌运行 `ExtensionBase` |
+| **空间、地图与实体导入** | 通过 `WorldBuilder` 构建多场景（`<=64`）、楼层（`<=512`）、图层与自动烘焙墙门 | 不直接产出 `.world` 存档，通过 `desktop_api` 查询当前场景与棋子 | 可操作 `BoardToken` / `CompBase` 并接入 `EditModeController` 撤销栈 |
+| **`desktop_api` 与 `HookBus`** | 无（运行于会话页，未进入桌面世界） | **完整开放**：26 个 `desktop_api` 方法 + 61 内置 & `ext.*`/`mod.*` 钩子 | **完整开放**：同左，并可结合信号驱动场景标记与面板刷新 |
+| **画布覆盖层与桌面 UI 槽位** | 不在桌面挂载运行时 UI（调试输出至 `host.report`/`host.warn`） | 支持 `world.overlays` 与 `mount_node` 本地 HUD；不启用 `network.*` | 支持 `world.overlays`、`mount_node` 与全部 `ui.*`（侧栏/设置/模式栏/动作） |
+| **组件、持久化与多人联机** | 支持静态写入 `parked` 组件与 `world.modules`；普通联机玩家免装插件 | **仅限本机隔离运行**：`network_version: 0`，不支持注册 `network.*` 槽位 | 支持 `CompBase`、`public_state` 脱敏、`WorldModuleState`（`16/24 MiB`）与 `network.actions`/`projections` |
+| **当前仍受限能力** | 不支持原生二进制（`.dll`/`.exe`/`.gdextension`）与局内全局 `class_name`；不提供 `FILE_MODE_OPEN_DIR` | 同左（不支持二进制与全局 `class_name`，注册 `network.*` 返回 `local_only_network_disabled`） | 不支持原生二进制与全局 `class_name`；不开放自定义 C# / 原生渲染管线替换 |
 
-| 能力维度 | 当前版本已开放（可通过 SDK 实现） | 当前版本暂未开放 |
-| :--- | :--- | :--- |
-| 运行时机 | 在会话管理界面新建或导入战役时运行，生成标准联机存档 | 局内实时运行的玩法脚本、回合钩子或自定义网络 RPC |
-| 空间与多场景 | 构建“世界 -> 场景（`<= 64`） -> 楼层（`<= 512`） -> 图层（单层 `<= 256` / 全局 `<= 4096`）”四级结构与跨场景传送盒 | 自定义底层图层类别或修改客户端渲染管线 |
-| 地图、实体与视野 | 放置底图、角色棋子、静态物件、文字标签、图钉笔记、矢量绘图、迷雾视野、纯环境光源、传送门、区域层与图像翻转 | 自定义着色器特效或实时动画控制器 |
-| 物理墙体与门窗 | 提交多边形轮廓（支持孔洞）或两点线段墙、门、窗、玻璃墙与空气挖空区，宿主自动烘焙碰撞与遮光裁剪 | 直接操作底层物理引擎节点 |
-| 原生玩法模块状态 | 通过 23 个分插件 SDK 写入核心模块及可选/候选模块状态（`checklist`、`resource_pool`、`backpack`、`dice`、`drawing` 等） | 自定义角色卡界面、侧边栏面板或自由 UI 控件 |
-| 模块治理与阻断兼容 | 通过 `ModuleRegistry` 管理 30 个目录模块 + 3 个候选模块（含 `v0.0.61–v0.0.62` 下标记为 `playtest_blocked` 的 `campaign_time` 与 `dnd_opportunity`），支持 `"preserve"` 与 `"skip"` 策略 | 在导入期绕过客户端对未启用或被阻断模块的运行态隔离 |
-| 外部图片与素材库 | 去重下载 `http/https` 图片，校验并转码发布本地/ZIP 内图片为 `asset://`；向全局角色素材库注册生物模板 | 导入期读写游戏沙箱外的系统隐私目录 |
-| 诊断日志与配额保护 | 通过 `LogBus` 收集结构化日志、订阅实时事件，并受 `world.modules` 三级体积配额保护 | 无限制写入超大二进制块（单模块 `<= 16 MiB`、模块总区 `<= 24 MiB`、整份世界 `<= 30 MiB`） |
-
-> **Zero-Dependency 打包说明**：打包时 CLI 会自动将整套 `fu_sdk` 内嵌进插件压缩包的 `lib/fu_sdk/` 目录，无需玩家安装任何前置依赖。推荐先阅读 [上手前必读：核心对象关系与调用总览](Getting-Started) 掌握各对象分工；如需了解 `fu_sdk` 内部结构或调用底层 `utils/` 静态方法，可参阅 [进阶附录：SDK 内部架构与 utils 安全克隆原语](Advanced-SDK-Internals-and-Utils)。
+> **Zero-Dependency 打包说明**：执行 `fuvtt_cli.py build` 时，CLI 会自动把所需 SDK（局外模式注入 `lib/fu_sdk/`；局内模式按 `runtime_manifest.json` 注入 `<ns_root>/lib/{fu_runtime,fu_sdk}/`）打入归档，终端玩家无需安装任何开发工具。
 
 ### 1.2 世界空间层级、模块配额与坐标自动换算
 
-通过 `fu_sdk` 构建跑团世界时，所有对象按以下层级与配额组织：
+通过 `fu_sdk` 构建跑团世界或通过 `fu_runtime` 读取桌面信息时，所有对象按以下层级与配额组织：
 
-1. **世界（World）**：单次导入产出的顶层存档容器，由 `WorldBuilder` 维护，**整份世界序列化体积上限为 `30 MiB`**。扩展状态分区 `world.modules` 实施三级约束：**单个模块条目 `<= 16 MiB`、全部模块状态总和 `<= 24 MiB`、模块条目总数 `<= 128`**。
-2. **场景（Scene，可选启用，上限 `64` 个）**：彼此独立的地图空间。每个场景至少包含 1 个楼层；不调用多场景接口时，客户端默认将所有楼层归入默认主场景。
-3. **楼层（Floor，上限 `512` 层）**：同一场景内的垂直分层。初始化世界时自动创建 1 个初始楼层。
-4. **图层（Layer，单楼层上限 `256` 个，全局上限 `4096` 个）**：新建楼层自动生成 `"map"`、`"entity"`、`"obstacle"` 三个基础图层，也可追加自定义权限图层（`"all"` / `"host"` / `"players"`）或 `"area"` 区域图层。
-5. **实体与组件（Entity & Component）**：放置在图层上的底图、棋子、墙体、文字、光源或场景传送盒，均返回 32 位小写十六进制 `entity_id`。支持通过 `parked` / `manual` 状态将未启用或候选模块组件安全停放于实体中而不触发运行时报错。
+1. **世界（World）**：单份 `.world` 存档容器，序列化体积安全上限 **`30 MiB`**。模块数据分区 `world.modules` 实施三级约束：**单个模块条目 `<= 16 MiB`、全部模块状态总和 `<= 24 MiB`、模块条目总数 `<= 128`**，纯数据递归深度 `<= 32`。
+2. **场景（Scene，上限 `64` 个）**：彼此独立的地图空间；不调用多场景接口时，客户端默认归入默认主场景。
+3. **楼层（Floor，上限 `512` 层）**：同一场景内的垂直分层。
+4. **图层（Layer，单楼层上限 `256` 个，全局上限 `4096` 个）**：新建楼层自动生成 `"map"`、`"entity"`、`"obstacle"` 三基础图层，也可追加 `"all"` / `"host"` / `"players"` 权限图层或 `"area"` 区域图层。
+5. **实体与组件（Entity & Component）**：放置在图层上的底图、棋子、墙体、文字、光源或场景传送盒，均带 32 位小写十六进制 ID。局内 `fus.plugin.v2` 可注册 `comp_<plugin_id>__<name>.gd` 自定义组件并实现 `public_state(state, peer)` 联机披露过滤。
 
 **源坐标系与世界坐标系的换算规则**：
-
-* Fu vtt 客户端内部固定以 **`64.0` 世界单位 = 1 个标准跑团方格（Cell）**。
-* 在初始化 `WorldBuilder` 时传入源文件的每格单位数 `source_units_per_cell`（默认 `150.0`），SDK 内部自动计算缩放系数 `scale = 64.0 / source_units_per_cell`。
-* 除少数明确标注以 `_world` 结尾或说明为世界单位的参数（如 `radius_world`、视野 `radius`、`footprint_radius`、`side_cells`），以及 `drawing` 模块的 `"world"` 坐标外，**所有位置与尺寸参数（以 `_src` 结尾，如 `center_src`、`size_src`、`p0_src`）均直接传入源文件的原始坐标与宽高**，SDK 会自动完成换算。
+* Fu vtt 客户端内部固定以 **`64.0` 世界单位 = 1 个标准跑团方格（Cell）**（局内通过 `api.world_units_per_cell()` 读取，屏幕/世界坐标互转用 `screen_to_world()` / `world_to_screen()`）。
+* 局外导入初始化 `WorldBuilder` 时传入源文件的 `source_units_per_cell`（默认 `150.0`），SDK 自动按 `64.0 / source_units_per_cell` 缩放 `_src` 参数。
 
 ### 1.3 API 数据类型与通用编程语言对照表
 
-阅读本 Wiki 的 GDScript 方法签名时，可按下表将引擎类型直接对应到通用编程概念：
-
 | API 中的类型名 | 等价的通用编程概念 | 构造写法与使用说明 |
 | :--- | :--- | :--- |
-| `bool` / `int` / `float` / `String` | 布尔值、64 位有符号整数、双精度浮点数、UTF-8 字符串 | 字面量：`true`、`false`、`42`、`3.14`、`"文本"` |
-| `StringName` | 驻留不可变字符串键（等价于带池化的内部 `str` 键） | 字面量：`&"key"`；与 `String` 可通过 `str(val)` 互转，部分严格校验仅接收 `String` 或 `StringName` |
-| `Variant` | 动态任意类型（等价于 TypeScript `any` 或 Python `Any`） | 从外部 JSON 取值时建议使用 `FuSdk.coerce_*` 或 `ValueUtils` 做安全转换 |
-| `Dictionary` | 键值哈希表 / JSON 对象（等价于 Python `dict` 或 JS `Object`） | 字面量：`{"key": "value"}`；安全取值：`dict.get("key", 默认值)`。**注意：`{"ok": false}` 在 `if res:` 中为真，必须写 `if bool(res.get("ok", false)):`** |
-| `Array` / `Array[String]` | 动态数组 / 强类型字符串列表（等价于 Python `list`） | 字面量：`[1, 2, 3]`；长度 `arr.size()`；判空 `arr.is_empty()` |
-| `Vector2` | 二维浮点向量 `(x, y)`，用于坐标或 `(宽, 高)` 尺寸 | 构造：`Vector2(100.0, 200.0)`；常量 `Vector2.ZERO`、 `Vector2.ONE`（X 向右为正，Y 向下为正） |
-| `Rect2` | 二维矩形包围盒 `(左上角 x, 左上角 y, 宽, 高)` | 构造：`Rect2(0.0, 0.0, 1200.0, 800.0)` |
-| `Transform2D` | 二维仿射变换矩阵（含 X/Y 基向量与平移原点 `origin`） | 常用于 `drawing` 模块文字变换，建议通过 `dr.make_text_transform(offset, rad, scale)` 构造；单位矩阵常量 `Transform2D.IDENTITY` |
-| `Color` | RGBA 浮点颜色，各通道范围通常为 `0.0 ~ 1.0`（而非 `0 ~ 255`） | 构造：`Color(0.28, 0.65, 0.40)` 或 `Color(1.0, 0.5, 0.0, 0.8)`；常用常量：`Color.BLACK`、`Color.WHITE`、`Color.TRANSPARENT` |
-| `PackedByteArray` | 紧凑原始二进制字节缓冲区（等价于 Python `bytes` / JS `Uint8Array`） | 获取长度：`bytes.size()`；UTF-8 解码：`bytes.get_string_from_utf8()` |
-| `PackedVector2Array` | 紧凑型二维坐标数组 | 调用墙体/矢量绘图 API 时**无需手动构造**，直接传 `[[x1, y1], [x2, y2]]` 或 `[Vector2(...)]` 即可 |
-| `PackedStringArray` / `PackedInt32Array` | 紧凑型字符串数组 / 32 位整数数组 | 常用于权限玩家列表或底层颜色/索引存储；可直接与普通 `Array` 相互构造，如 `PackedStringArray(["p1"])` |
-| `Callable` | 一等函数引用或 Lambda 回调（等价于 Python `Callable` / JS 函数） | `LogBus.subscribe()` 接收单参数回调，如 `func(entry: Dictionary) -> void:`（使用后务必 `unsubscribe` 防止内存泄漏） |
-| `RefCounted` | 带引用计数自动回收的普通对象基类 | 入口脚本 `entry.gd` 第一行固定声明 `extends RefCounted`；SDK 动态加载的实例变量类型统一注解为 `RefCounted`；切勿与 `WorldBuilder` 相互持有强引用 |
-| `Script` | 动态加载的脚本类定义对象 | 用于动态加载 `v1.gd` 或 `utils/*.gd`，加载后可调用 `.new()` 实例化或直接调用其 `static func` |
-
-**在插件中读取本地文件与解析 JSON 的固定写法**（若输入源是 `.zip` 压缩包或目录，建议使用 [扩展子模块 API](API-Extension-Modules) 中的 `PackageSource`）：
-
-```gdscript
-# 1. 读取磁盘文件全部字节并安全剥离可能存在的 UTF-8 BOM 头 (EF BB BF)
-var raw_bytes: PackedByteArray = FileAccess.get_file_as_bytes(path)
-if raw_bytes.size() >= 3 and raw_bytes[0] == 0xEF and raw_bytes[1] == 0xBB and raw_bytes[2] == 0xBF:
-	raw_bytes = raw_bytes.slice(3)
-
-# 2. 解码为 UTF-8 字符串并解析 JSON
-var json_parser := JSON.new()
-if json_parser.parse(raw_bytes.get_string_from_utf8()) == OK:
-	var data: Variant = json_parser.data
-```
+| `bool` / `int` / `float` / `String` | 布尔值、64 位整数、双精度浮点、UTF-8 字符串 | 字面量：`true`、`42`、`3.14`、`"文本"` |
+| `StringName` | 驻留不可变字符串键 | 字面量：`&"dice.rolled"`；与 `String` 可通过 `str()` / `StringName()` 互转 |
+| `Variant` | 动态任意类型（类似 Python `Any` / TS `any`） | 外部 JSON 取值建议用 `sdk.coerce_*` 或 `runtime.coerce_*` 安全转换 |
+| `Dictionary` | 键值哈希表 / JSON 对象 | 安全取值：`dict.get("key", 默认值)`。**注意：`{"ok": false}` 在 `if res:` 中为真，必须写 `if bool(res.get("ok", false)):`** |
+| `Array` / `Array[BoardToken]` | 动态数组 / 强类型对象数组 | 动态 `.call()` 调用宿主 `EditModeController` 时必须显式构造强类型 `Array[BoardToken]` / `Array[Dictionary]` |
+| `Vector2` / `Rect2` / `Transform2D` | 二维向量 / 包围盒 / 仿射矩阵 | `Vector2(x, y)`、`Rect2(x, y, w, h)`、`Transform2D.IDENTITY` |
+| `Color` | RGBA 浮点颜色（各通道 `0.0 ~ 1.0`） | `Color(0.28, 0.65, 0.40, 1.0)`；`Color.BLACK`、`Color.WHITE` |
+| `PackedByteArray` / `Packed*Array` | 紧凑原始字节/向量/字符串数组 | 墙体接口直接传普通坐标数组即可；`PackedStringArray(["unit_trait"])` 用于组件标签 |
+| `Callable` | 一等函数引用或 Lambda 回调 | 用于 `LogBus.subscribe`、`HookHelper.subscribe` 与 UI 槽位回调；注意参数个数匹配及退出前清理 |
+| `RefCounted` / `WeakRef` / `Script` | 自动引用计数对象 / 弱引用 / 动态加载脚本类 | `fu_sdk` 与 `fu_runtime` 所有助手实例统一注解为 `RefCounted`；反向持有提供方或宿主请使用 `weakref()` |
+| `ExtensionBase` / `ExtensionContext` | 局内模块场景基类（继承 `Node2D`）/ 注册上下文 | 局内入口主场景根脚本声明 `extends ExtensionBase`，通过 `_on_register(context)` 接入宿主 |
+| `CompBase` / `EntityComponentPage` | 自定义实体组件基类 / 右侧属性检查页基类 | `fus.plugin.v2` 组件继承 `CompBase`，属性页继承 `EntityComponentPage` 接入撤销栈 |
+| `Node` / `Node2D` / `Control` / `CanvasLayer` / `PackedScene` | 引擎节点、2D 画布节点、UI 控件、独立图层与预制场景 | `world.overlays` 使用 `Node2D`/`CanvasItem`，`ui.desktop_panels` 根节点必须为 `Control`，`mount_node` 常挂载 `CanvasLayer` |
 
 ## 2. 功能需求与 API 接口速查索引
 
-在编写导入逻辑时，可按“想要实现什么目标”直接定位需要调用的类、方法及对应详细文档页面：
-
 | 想要实现的目标 | 应当使用的类与 API 接口 | 详细文档页面 |
 | :--- | :--- | :--- |
-| 理清核心对象创建链路与推荐调用流 | `sdk` / `session` / `builder` / `logger` / `module_registry` / `plugin_sdk` / I/O 模块 | [上手前必读：核心对象关系与调用总览](Getting-Started) |
-| 初始化会话上下文与世界构建器 | `sdk.create_session(host, options)`、`sdk.create_world_builder(session, source_units_per_cell)` | [门面工厂与导入会话](API-Facade-and-Session) |
-| 安全清洗外部 JSON 脏数据与提取配置 | `sdk.coerce_bool/string/int/float(...)`、`session.sanitize_options(defaults)`、`session.get_*_option(...)` | [门面工厂与导入会话](API-Facade-and-Session) |
-| 构造 `inspect_import` 预检返回与取消/失败结果 | `session.ok_inspect(...)`、`session.err_cancelled()`、`session.err_failed(reason)` | [门面工厂与导入会话](API-Facade-and-Session) |
-| 下载远端网络图片为 `asset://` 引用 | `session.archive_remote_image(url, proxy)`、`session.validate_sprite_path(...)` | [门面工厂与导入会话](API-Facade-and-Session) |
-| 使用高安全性有界深拷贝、十六进制校验与 BOM/NUL 清理 | `DagCloner`、`BoundedCloner`、`ValueUtils`、`ValidationUtils`（`fu_sdk/utils/`） | [进阶附录：SDK 内部架构与 utils](Advanced-SDK-Internals-and-Utils) |
-| 记录分级诊断日志、订阅日志事件并保护宿主警告上限 | `session.get_logger()` / `builder.get_logger()`、`LogBus.debug/info/warn/error`、`subscribe`/`unsubscribe` | [结构化日志与模块治理](API-Logging-and-Module-Registry) |
-| 声明启用的原生模块、处理未启用/阻塞模块的降级策略 | `builder.set_enabled_modules(...)`、`set_disabled_module_policy("preserve"\|"skip")`、`probe_feature_manager(...)`、`ModuleRegistry.check_and_warn(...)` | [结构化日志与模块治理](API-Logging-and-Module-Registry) |
-| 控制流式画布预览与查询已写入实体 | `builder.begin_bounds_preview(...)`、`finish_geometry_preview()`、`get_entity(...)`、`get_entity_count()`、`build_result(...)` | [WorldBuilder 与核心插件 SDK](API-WorldBuilder) |
-| 管理楼层、权限图层及玩家楼层访问记录 | `builder.add_floor(...)`、`add_layer(...)`、`builder.floor_system()`、`builder.layer_stack()` | [WorldBuilder 与核心插件 SDK](API-WorldBuilder) |
-| 管理多场景分区（最多 64 个）及场景默认视角 | `builder.configure_entry_scene(...)`、`add_scene(...)`、`set_scene_host_view(...)` | [WorldBuilder 与核心插件 SDK](API-WorldBuilder) |
-| 放置底图、角色棋子、静态物件、文字及单位权限 | `builder.add_map_tile(...)`、`add_token(...)`、`add_object_sprite(...)`、`add_text_note(...)`、`builder.edit_mode()` | [WorldBuilder 与核心插件 SDK](API-WorldBuilder) |
-| 创建多边形与两点线段墙体、门、窗、玻璃墙与空气挖空区 | `builder.add_wall/door/window/glass_wall/air_cutout(...)`、`add_segment_*`、`builder.obstacle_authoring()` | [WorldBuilder 与核心插件 SDK](API-WorldBuilder) |
-| 批量写入全局角色素材库并自动校验预设组件可用性 | `builder.entity_library().register_entries(...)` / `register_presets(...)` | [WorldBuilder 与核心插件 SDK](API-WorldBuilder) |
-| 挂载通用/停放组件或读写自定义 `world.modules` 扩展数据 | `attach_component(..., manual)`、`attach_parked_component(...)`、`set_module_state(...)`、`get_module_state(...)` | [WorldBuilder 与核心插件 SDK](API-WorldBuilder) |
-| 放置场景传送盒、双向传送门与配置方格网格对齐 | `builder.scene_box()`、`builder.portal()`、`builder.grid_alignment()` | [地图、迷雾光照与视觉插件 SDK](API-Map-and-Visual-Plugins) |
-| 配置战争迷雾参数、棋子视野、环境点光源、图像翻转与拖拽移动 | `builder.simple_fog()`、`builder.image_flip()`、`builder.drag_movement()` | [地图、迷雾光照与视觉插件 SDK](API-Map-and-Visual-Plugins) |
-| 写入世界/实体矢量绘图、区域触发层与候选图钉笔记 | `builder.drawing()`、`builder.areas()`、`builder.entity_notes()` | [地图、迷雾光照与视觉插件 SDK](API-Map-and-Visual-Plugins) |
-| 导入任务清单宏、资源条、角色名册、背包、跟随与骰子配置 | `builder.checklist()`、`resource_pool()`、`character_roster()`、`backpack()`、`follow()`、`dice()` | [玩法、数值、角色与规则插件 SDK](API-Gameplay-Plugins) |
-| 导入先攻战斗状态及 Playtest 阻断模块的兼容保存 | `builder.candidate_initiative()`、`builder.campaign_time()`、`builder.dnd_opportunity()` | [玩法、数值、角色与规则插件 SDK](API-Gameplay-Plugins) |
-| 读取 `.zip`/目录包、本地图片转码发布与 Snappy 解压 | `sdk.create_package_source()`、`create_asset_publisher()`、`create_entity_library_writer()`、`create_snappy_codec()` | [扩展子模块 API](API-Extension-Modules) |
+| 选择局外导入 vs 局内本机 vs 局内联机路线 | `fus.session-plugin.v1` / `fus.desktop-module.v1` / `fus.plugin.v2` | [Getting-Started：架构与核心对象总览](Getting-Started) |
+| 从零搭建局内桌面表现或联机世界模块 | `mods/_template-desktop-module/`、`mods/_template-world-plugin/`、`fu_runtime/v2.gd` | [局内模块上手与模板解析](In-World-Quickstart-and-Templates) |
+| 查询桌内权限、坐标转换、棋子生命（含脱敏）与 GM 存档 | `DesktopApiHelper`（`is_gm`、`read_entity_vitals`、`is_vitals_masked`、`read_saved_module_entry`） | [局内桌面表现与运行时 API](API-Runtime-Desktop-Modules) |
+| 订阅 61 个内置战局事件或派发自定义 `mod.*`/`ext.*` 事件 | `HookHelper`（`subscribe`、`build_custom_hook_id`、`emit_custom`） | [局内桌面表现与运行时 API](API-Runtime-Desktop-Modules) |
+| 在世界图层绘制覆盖特效或挂载本地 HUD 横幅 | `SlotHelper`（`register_world_overlay`、`mount_node`） | [局内桌面表现与运行时 API](API-Runtime-Desktop-Modules) |
+| 注册自定义 `CompBase` 组件并实现 `public_state` 脱敏 | `CompHelper`（`register_component`、`build_public_state`、`is_pure_data`） | [世界插件、自定义组件与联机同步 API](API-World-Plugins-and-Sync) |
+| 编写可撤销属性检查页与三阶段持久化状态 | `EntityComponentPage`、`NetworkHelper`（`prepare_three_phase_state`、`clone_state_isolated`） | [世界插件、自定义组件与联机同步 API](API-World-Plugins-and-Sync) |
+| 注册联机动作/投影通道与侧栏、设置页、模式栏、动作轮盘 | `NetworkHelper.register_network_*`、`SlotHelper.register_desktop_panel/mode_bar/entity_action` | [世界插件、自定义组件与联机同步 API](API-World-Plugins-and-Sync) |
+| 局外导入初始化、脏数据清洗与预检返回构造 | `sdk.create_session`、`sdk.create_world_builder`、`session.ok_inspect` | [SDK 入口与导入会话](API-Facade-and-Session) |
+| 构建局外多场景、楼层、图层、棋子与多边形/线段墙门 | `WorldBuilder`、`add_scene`、`add_segment_wall`、`add_scene_box` | [WorldBuilder 与核心插件 SDK](API-WorldBuilder) |
+| 写入局外迷雾、绘板、区域、背包、资源条与先攻数据 | `builder.simple_fog()` / `drawing()` / `checklist()` / `backpack()` 等 | [地图、迷雾与视觉插件 SDK](API-Map-and-Visual-Plugins) / [玩法插件 SDK](API-Gameplay-Plugins) |
+| 读取 `.zip`/目录包、本地图片转码与全局生物库写入 | `sdk.create_package_source()` / `create_asset_publisher()` / `create_entity_library_writer()` | [扩展子模块 API](API-Extension-Modules) |
+| 双模日志订阅、模块治理策略与宿主契约验证 | `LogBus`、`ModuleRegistry`、`fuvtt_cli.py validate/build/serve/sync/verify-host` | [日志与模块治理](API-Logging-and-Module-Registry) / [CLI 与排错](CLI-and-Troubleshooting) |
 
-> **下一页**：[上手前必读：核心对象关系与调用总览](Getting-Started)
+> **下一页**：[上手导读：双模架构、对象关系与常见问题](Getting-Started)
