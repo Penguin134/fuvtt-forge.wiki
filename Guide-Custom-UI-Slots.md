@@ -36,13 +36,13 @@ if is_instance_valid(desktop):
 
 ## 3. 挂载可拖动悬浮面板与 `WeakRef` 防环
 
-对于 `mods/sdk-log-console/` 这类需要独立拖动的悬浮终端窗口，建议优先探测 `context.get_screen_host().mount_floating_panel(panel)` 以接入宿主 `blocked_regions` 滚轮/快捷键隔离，并配对 `context.add_revert(...)` 确保停用卸载；当探针宿主缺少该方法时回退 `SlotHelper.mount_node`：
+对于 `mods/sdk-log-console/` 这类需要独立拖动的悬浮终端窗口，可选模块在 `_on_register` 期间处于暂存发布态（`get_screen_host()` 返回 `null`），需通过 `_defer_registered(&"_on_deferred_mount")` 延后挂载；建议优先探测 `ctx.get_screen_host().mount_floating_panel(panel)` 以接入宿主 `blocked_regions` 滚轮/快捷键隔离，并配对 `ctx.add_revert(...)` 确保停用卸载；当探针宿主缺少该方法时回退 `SlotHelper.mount_node`：
 
 ```gdscript
-var screen_host: Node = context.get_screen_host()
+var screen_host: Node = ctx.get_screen_host()
 if is_instance_valid(screen_host) and screen_host.has_method(&"mount_floating_panel"):
 	if bool(screen_host.call(&"mount_floating_panel", _window)):
-		context.add_revert(Callable(self, &"_teardown_window"), "demo:floating_window")
+		ctx.add_revert(Callable(self, &"_teardown_window"), "demo:floating_window")
 elif is_instance_valid(screen_host):
 	_slot_helper.call(&"mount_node", screen_host, _window)
 ```
@@ -66,4 +66,4 @@ func deactivate() -> void:
 * **`ui.mode_bar` 回调**：`on_enter(desk)` **必须显式 `return true`**，若省略返回值（返回 `null`）会被宿主判定为进入模式失败。
 * **`ui.module_settings` 权限**：非 GM 玩家在设置页打开期间，宿主可能保留只读视图或停用编辑控件；若需切换页签后保留绑定以便刷新（如 `console_settings_page.gd`），可在 `deactivate()` 中仅断开信号，而在 `_exit_tree()` 时清空 `_provider_ref`。
 
-更多参数与全部 7 类槽位规格请参阅 [UI 槽位与覆盖层](UI-Slots-and-Overlays) 与 [双激活混合插件实战](Guide-Hybrid-Dual-Activation)。
+更多参数与全部 7 类槽位规格请参阅 [UI 槽位与覆盖层](UI-Slots-and-Overlays) 与 [让插件同时在局外&局内激活](Guide-Hybrid-Dual-Activation)。

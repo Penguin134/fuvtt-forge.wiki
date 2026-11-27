@@ -1,6 +1,6 @@
 # Welcome to the fuvtt-forge Developer Wiki
 
-> 适用环境：Fu vtt Steam Playtest `v0.0.65`（基于 Godot 4.8-beta1 Mono）· 无需编译游戏引擎源码，仅需 Python 3.10+ 即可开发并打包纯 `.zip` 插件。
+> 适用环境：Fu vtt Steam Playtest `v0.0.66`（基于 Godot 4.8-beta1 Mono）· 无需编译游戏引擎源码，仅需 Python 3.10+ 即可开发并打包纯 `.zip` 插件。
 
 本工作区支持**双模**开发与**三协议**交付：进入房间前，可通过局外会话导入插件（`fus.session-plugin.v1`，基于 `fu_sdk v1.3.0`）将外部地图与战役转换为 `.world` 存档；进入房间后，可通过局内本机桌面模块（`fus.desktop-module.v1`，仅本机生效的 UI 与事件扩展）或局内联机世界插件（`fus.plugin.v2`，自定义组件与多端同步）扩展桌面，两者均基于 `fu_runtime v2.0.0`。单个插件也可设置 `scope: "hybrid"` 同时具备局外导入与局内运行能力。
 
